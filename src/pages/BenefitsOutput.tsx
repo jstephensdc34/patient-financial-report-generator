@@ -202,12 +202,12 @@ const BenefitsOutput = () => {
           </Button>
         </PageHeader>
         
-        {verification && insurance && signingUrl && (
+        {verification && signingUrl && (
           <CopyEmailDialog
             open={emailDialogOpen}
             onOpenChange={setEmailDialogOpen}
             patientName={verification.patientName}
-            insuranceCompany={insurance.name}
+            insuranceCompany={insurance?.name || 'NA'}
             verificationDate={verification.date}
             signingUrl={signingUrl}
           />

@@ -12,6 +12,6 @@
 - [x] Apply the confirmed 90-day shared-link lifetime.
 - [x] Test sharing, anonymous viewing, access restrictions, and revocation end to end.
 
-- [ ] Add admin-editable practice profile and logo storage with public branding reads.
-- [ ] Apply dynamic clinic branding and domains across app, reports, signing, and emails.
-- [ ] Verify settings persistence, logo upload, public reads, and admin-only writes.
+- [x] Add admin-editable practice profile and logo storage with public branding reads.
+- [x] Apply dynamic clinic branding and domains across app, reports, signing, and emails.
+- [x] Verify settings persistence, logo upload, public reads, and admin-only writes.

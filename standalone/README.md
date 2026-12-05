@@ -1,0 +1,57 @@
+# Patient Financial Report Generator
+
+A white-label clinic application for insurance benefits verification, patient financial reports, treatment estimates, copied signing emails, electronic signatures, and report-only share links.
+
+## Buyer setup — no CLI required
+
+1. Create your own standalone database project using the Supabase service. Keep its database password and service-role keys private; neither is needed by this application.
+2. Open that project's SQL editor. Paste the complete contents of **setup.sql**, then run it. The installer creates all required tables, access rules, validation triggers and the public `practice-logos` storage bucket. It is safe to rerun without erasing clinic data. It is a fresh-project installer, not an upgrade script for another application's schema.
+3. In authentication settings, keep **Email/password** enabled. No Google/social OAuth configuration is required. Set your application's deployed address as Site URL and allow the deployed origin as an email redirect. Keep email confirmation enabled unless you deliberately choose otherwise. Confirmation/password emails use the provider's auth email settings; Copy Email does not send application emails or need a Resend key.
+4. Deploy this folder as a Vercel project. If you deploy from the containing development repository, set **Root Directory** to `standalone`. For the commercial template repository, put this folder's contents at the repository root.
+5. In Vercel's environment variables, add these exact names and your own values, **without surrounding quotation marks**:
+
+   ```text
+   VITE_SUPABASE_URL=https://your-project-api-origin
+   VITE_SUPABASE_ANON_KEY=your-project-anon-key
+   ```
+
+   These browser configuration values are public by design; database access rules protect patient records. Never enter a service-role key. No real `.env` file is included in this template. Redeploy after changing these values.
+6. Open your deployed application, select **Sign up**, and confirm your email if required. Any signed-in staff member can manage clinic settings, procedures, insurers, fees and disclosures. Each staff member's patient records remain private to that account.
+7. Open **Admin → Practice Settings**, enter your clinic name/contact information, upload a PNG/JPG/WebP logo (up to 5 MB), set your email sign-off, and optionally set your public application URL. Add your procedures, insurance fees and clinic-approved disclosures.
+
+## Deploy button
+
+The final one-click button needs your actual accessible template repository URL. No working clone link is claimed until that URL is supplied. The button will request `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; database creation and running setup.sql remain buyer steps.
+
+## Patient signing and sharing
+
+- **Copy Email** prepares a subject/message and signing URL. Send it through your own email platform; the app sends nothing automatically.
+- Signing tokens contain 256 random bits, expire after **48 hours**, and are stored only as hashes. A request header is independently checked by database access rules; changing a browser query cannot enumerate patient records.
+- The exact report and selected disclosures are frozen when a signing link is generated. The patient initials each disclosure and draws a signature. The database timestamps the signature and prevents repeat signing. A new page session creates a replacement link for an unsigned report, invalidating its previous link. Signed reports cannot be re-signed.
+- **Copy HTML URL** saves a report-only snapshot, not a live link to staff records. Links expire after **90 days**; the adjacent revoke control disables prior links. Public HTML runs in a script-free sandbox.
+- Treat all patient links as confidential bearer links: anyone possessing a valid link can view that report. Do not paste them into public channels.
+- A browser-only workflow does not capture a trusted signer IP address; the field is intentionally empty. The report, signature, disclosure initials, server timestamp and supplied browser information remain stored.
+
+## Printing / PDF
+
+Open a verification report or treatment estimate, select **Print**, choose **Save as PDF**, and use **Letter (8.5 × 11 in)**. Printing runs entirely in your browser. Staff navigation is hidden; no server PDF service or sending-service key is required.
+
+## Privacy and deployment responsibility
+
+This is not a claim of HIPAA compliance or legal validity for every clinic. Free hosting/database plans are not automatically suitable for protected health information. Before using real patient data, confirm required agreements, access controls, retention, backups, hosting regions and signature/disclosure requirements with your compliance advisers. Review public-logo URLs before adding third-party images; reports embed accessible logo data when possible.
+
+## Developer checks
+
+```text
+npm install
+npm run dev
+npm run build
+bun test src/lib
+python3 tests/release_audit.py
+```
+
+See **tests/README.md** for the isolated database regression suite. No Edge Functions or RPC calls need deployment. The installer contains ordinary database helpers/triggers; these enforce access and signature transitions without a backend application.
+
+## Verification status
+
+The independent source is tested against isolated PostgreSQL/PostgREST with synthetic accounts/data. Authentication browser checks use a local test fixture, not a buyer's live authentication service. Live external authentication, native logo upload, and Vercel deployment still require final verification in the buyer-owned environment. The original managed preview and live backend are not modified by this distribution.

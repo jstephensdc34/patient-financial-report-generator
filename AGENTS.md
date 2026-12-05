@@ -7,3 +7,5 @@
 
 - Read buyer branding from the singleton practice_settings row through the shared React Query hook; any signed-in user may edit it or upload logos (user removed admin-only gating), because public branding must not grant access to patient data.
 - Resolve patient links from the configured public app origin or the current origin; include clinic branding inside captured shared snapshots and retain script-free sandboxing, because links and reports must survive buyer deployment without fixed domains.
+
+- Keep the independent buyer distribution under standalone/ without importing parent managed-preview files; its configuration and installer target a buyer-owned database, because managed files here must remain intact.

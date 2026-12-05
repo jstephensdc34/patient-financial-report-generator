@@ -15,18 +15,10 @@ export function usePracticeSettings() {
   });
   return { ...query, settings: query.data ?? DEFAULT_PRACTICE_SETTINGS };
 }
+// Any signed-in user may manage the admin panel (no admin-only restriction).
 export function usePracticeAdmin() {
-  const { user } = useAuthContext();
-  const query = useQuery({
-    queryKey: ['practice-admin', user?.id],
-    enabled: !!user,
-    queryFn: async () => {
-      const { data, error } = await supabase.from('user_roles').select('role').eq('user_id', user?.id ?? '').eq('role', 'admin');
-      if (error) throw error;
-      return (data?.length ?? 0) > 0;
-    },
-  });
-  return { isAdmin: !!user && query.data === true, isLoading: !!user && query.isLoading };
+  const { user, loading } = useAuthContext();
+  return { isAdmin: !!user, isLoading: !!loading };
 }
 export function useSavePracticeSettings() {
   const client = useQueryClient();

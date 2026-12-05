@@ -1,5 +1,4 @@
 import { PracticeBrand } from '@/components/PracticeBrand';
-import { usePracticeAdmin } from '@/hooks/usePracticeSettings';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { 
@@ -27,7 +26,6 @@ const navItems = [
 ];
 
 export function AppSidebar() {
-  const { isAdmin } = usePracticeAdmin();
   const location = useLocation();
   const navigate = useNavigate();
   const { signOut, user } = useAuthContext();
@@ -88,7 +86,7 @@ export function AppSidebar() {
             </span>
           </div>
           <div className="space-y-1">
-            {navItems.slice(2).filter(item => item.to !== '/admin/practice-settings' || isAdmin).map((item) => {
+            {navItems.slice(2).map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.to;
               return (

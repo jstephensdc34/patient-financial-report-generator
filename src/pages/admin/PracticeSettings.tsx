@@ -46,7 +46,7 @@ export default function PracticeSettingsPage() {
     catch (error) { toast({ title: 'Save failed', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' }); }
   };
   if (roleLoading || isLoading) return <AppLayout><p className="text-muted-foreground">Loading practice settings…</p></AppLayout>;
-  if (!isAdmin) return <AppLayout><PageHeader title="Practice Settings" /><p className="text-muted-foreground">Only administrators can manage practice settings.</p></AppLayout>;
+  if (!isAdmin) return <AppLayout><PageHeader title="Practice Settings" /><p className="text-muted-foreground">Please sign in to manage practice settings.</p></AppLayout>;
   if (error) return <AppLayout><p className="text-destructive">Unable to load practice settings. Please refresh and try again.</p></AppLayout>;
   const fields: { key: keyof PracticeSettings; label: string; type?: string }[] = [
     { key: 'practice_name', label: 'Practice name' }, { key: 'tagline', label: 'Tagline / subheading' },

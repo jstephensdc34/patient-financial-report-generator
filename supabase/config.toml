@@ -1,0 +1,10 @@
+project_id = "ykmedhkgrwiadaixeaia"
+
+[functions.send-signature-request]
+verify_jwt = false
+
+[functions.record-signature]
+verify_jwt = false
+
+[functions.get-verification-for-signing]
+verify_jwt = false

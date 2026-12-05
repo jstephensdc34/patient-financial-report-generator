@@ -1,3 +1,5 @@
+import { usePracticeSettings } from '@/hooks/usePracticeSettings';
+import { getEmailSignOff } from '@/lib/practiceSettings';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,6 +36,7 @@ export const CopyEmailDialog = ({
   verificationDate,
   signingUrl,
 }: CopyEmailDialogProps) => {
+  const { settings } = usePracticeSettings();
   const { toast } = useToast();
   const [copiedField, setCopiedField] = useState<'subject' | 'body' | null>(null);
 
@@ -52,8 +55,7 @@ This link expires in 48 hours. Please complete your signature before then.
 
 If you have any questions about your benefits verification, please contact our office.
 
-Thank you,
-Chiro Specialists`;
+${getEmailSignOff(settings)}`;
 
   const handleCopy = async (field: 'subject' | 'body') => {
     try {

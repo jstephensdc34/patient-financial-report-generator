@@ -1,3 +1,6 @@
+import { PracticeBrand } from '@/components/PracticeBrand';
+import { usePracticeSettings } from '@/hooks/usePracticeSettings';
+import { getPublicAppOrigin } from '@/lib/practiceSettings';
 import { useState, useRef } from 'react';
 import { ShareReportButton } from '@/components/ShareReportButton';
 import { useParams, Link } from 'react-router-dom';
@@ -15,9 +18,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { copyText } from '@/lib/clipboard';
 
-const PUBLIC_APP_URL = 'https://benefit-buddy-form.lovable.app';
 
 const BenefitsOutput = () => {
+  const { settings, isLoading: brandingLoading } = usePracticeSettings();
+  const publicAppOrigin = getPublicAppOrigin(settings.public_app_url, window.location.origin);
   const { id } = useParams<{ id: string }>();
   const reportRef = useRef<HTMLDivElement>(null);
   const { data: verification, isLoading: loadingVerification } = useVerification(id || '');
@@ -98,7 +102,7 @@ const BenefitsOutput = () => {
       if (!data?.signing_token) throw new Error('Failed to create signing link');
 
       await refetchSignatureStatus();
-      return `${PUBLIC_APP_URL}/sign/${data.signing_token}`;
+      return `${publicAppOrigin}/sign/${data.signing_token}`;
     } catch (err) {
       console.error('Error creating signing link:', err);
       toast({
@@ -168,7 +172,7 @@ const BenefitsOutput = () => {
             <Printer className="w-4 h-4" />
             Print Form
           </Button>
-          <ShareReportButton verificationId={verification.id} reportRef={reportRef} disabled={insuranceLoading || disclosuresLoading || signatureLoading} />
+          <ShareReportButton verificationId={verification.id} reportRef={reportRef} disabled={brandingLoading || insuranceLoading || disclosuresLoading || signatureLoading} />
           <Button
             onClick={handleCopyEmail}
             variant="outline"
@@ -223,15 +227,11 @@ const BenefitsOutput = () => {
             )}
           </div>
           <div className="text-right">
-            <img
-              src="/images/chiropractic_specialists_logo.jpg"
-              alt="Chiropractic Specialists"
-              className="h-10 w-auto ml-auto mb-1"
-            />
+            <PracticeBrand compact contact className="mb-2 max-w-sm" />
             <h1 className="font-display text-lg font-bold text-foreground leading-tight">
               Insurance Benefits Verification
             </h1>
-            <p className="text-muted-foreground text-xs">Chiropractic Care Benefits Summary</p>
+
           </div>
         </div>
 

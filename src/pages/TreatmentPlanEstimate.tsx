@@ -1,3 +1,5 @@
+import { PracticeBrand } from '@/components/PracticeBrand';
+import { usePracticeSettings } from '@/hooks/usePracticeSettings';
 import { useMemo, useRef } from 'react';
 import { ShareReportButton } from '@/components/ShareReportButton';
 import { useParams, Link } from 'react-router-dom';
@@ -18,6 +20,7 @@ import { calculateEstimate, formatCurrency, getRemainingDeductibleAmount, type P
 
 const TreatmentPlanEstimate = () => {
   const { id, planId } = useParams<{ id: string; planId: string }>();
+  const { isLoading: brandingLoading } = usePracticeSettings();
   const reportRef = useRef<HTMLDivElement>(null);
 
   const { data: verification, isLoading: vLoading } = useVerification(id || '');
@@ -81,12 +84,13 @@ const TreatmentPlanEstimate = () => {
             <Printer className="w-4 h-4" />
             Print Estimate
           </Button>
-          <ShareReportButton verificationId={verification.id} planId={plan.id} reportRef={reportRef} disabled={insuranceLoading || proceduresLoading || feesLoading} />
+          <ShareReportButton verificationId={verification.id} planId={plan.id} reportRef={reportRef} disabled={brandingLoading || insuranceLoading || proceduresLoading || feesLoading} />
         </PageHeader>
       </div>
 
       <div ref={reportRef} className="bg-card rounded-xl border border-border p-8 max-w-4xl mx-auto shadow-card print:shadow-none print:border-none print:p-0 space-y-6">
         <div className="border-b border-border pb-4">
+          <PracticeBrand compact contact className="mb-3" />
           <h1 className="text-3xl font-bold">Treatment Cost Estimate</h1>
           <p className="text-muted-foreground mt-1">Prepared for {verification.patientName}</p>
         </div>

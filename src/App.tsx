@@ -17,6 +17,7 @@ import TreatmentPlanEstimate from "./pages/TreatmentPlanEstimate";
 import ProceduresAdmin from "./pages/admin/ProceduresAdmin";
 import InsuranceAdmin from "./pages/admin/InsuranceAdmin";
 import FeeScheduleAdmin from "./pages/admin/FeeScheduleAdmin";
+import PracticeSettingsPage from "./pages/admin/PracticeSettings";
 import DisclosuresAdmin from "./pages/admin/DisclosuresAdmin";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -49,6 +50,7 @@ const App = () => (
             <Route path="/admin/procedures" element={<ProtectedRoute><ProceduresAdmin /></ProtectedRoute>} />
             <Route path="/admin/insurance" element={<ProtectedRoute><InsuranceAdmin /></ProtectedRoute>} />
             <Route path="/admin/fee-schedules" element={<ProtectedRoute><FeeScheduleAdmin /></ProtectedRoute>} />
+            <Route path="/admin/practice-settings" element={<ProtectedRoute><PracticeSettingsPage /></ProtectedRoute>} />
             <Route path="/admin/disclosures" element={<ProtectedRoute><DisclosuresAdmin /></ProtectedRoute>} />
             
             <Route path="*" element={<NotFound />} />

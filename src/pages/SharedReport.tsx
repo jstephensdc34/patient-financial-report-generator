@@ -1,3 +1,4 @@
+import { PracticeBrand } from '@/components/PracticeBrand';
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AlertCircle, Loader2 } from 'lucide-react';
@@ -26,7 +27,7 @@ export default function SharedReport() {
     void load();
     return () => { cancelled = true; robots.remove(); referrer.remove(); };
   }, [hash]);
-  if (error) return <main className="min-h-screen flex flex-col items-center justify-center gap-3 p-6"><AlertCircle className="w-8 h-8 text-destructive" /><h1 className="text-xl font-semibold">Report unavailable</h1><p className="text-muted-foreground">{error}</p></main>;
+  if (error) return <main className="min-h-screen flex flex-col items-center justify-center gap-3 p-6"><PracticeBrand className="max-w-sm" /><AlertCircle className="w-8 h-8 text-destructive" /><h1 className="text-xl font-semibold">Report unavailable</h1><p className="text-muted-foreground">{error}</p></main>;
   if (!html) return <main className="min-h-screen flex items-center justify-center gap-2"><Loader2 className="w-5 h-5 animate-spin text-primary" /><p>Loading report…</p></main>;
   return <main className="h-screen bg-background"><iframe title="Shared patient report" sandbox="" referrerPolicy="no-referrer" srcDoc={html} className="w-full h-full border-0" /></main>;
 }

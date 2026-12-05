@@ -1,3 +1,5 @@
+import { PracticeBrand } from '@/components/PracticeBrand';
+import { usePracticeAdmin } from '@/hooks/usePracticeSettings';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { 
@@ -21,9 +23,11 @@ const navItems = [
   { to: '/admin/insurance', label: 'Insurance Companies', icon: Building2 },
   { to: '/admin/fee-schedules', label: 'Fee Schedules', icon: DollarSign },
   { to: '/admin/disclosures', label: 'Disclosures', icon: FileCheck },
+  { to: '/admin/practice-settings', label: 'Practice Settings', icon: Settings },
 ];
 
 export function AppSidebar() {
+  const { isAdmin } = usePracticeAdmin();
   const location = useLocation();
   const navigate = useNavigate();
   const { signOut, user } = useAuthContext();
@@ -47,13 +51,9 @@ export function AppSidebar() {
   };
 
   return (
-    <aside className="w-64 min-h-screen bg-card border-r border-border flex flex-col">
+    <aside className="w-64 shrink-0 min-h-screen bg-card border-r border-border flex flex-col">
       <div className="p-6 border-b border-border">
-        <img 
-          src="/images/chiropractic_specialists_logo.jpg" 
-          alt="Chiropractic Specialists"
-          className="h-12 w-auto"
-        />
+        <PracticeBrand />
         <p className="text-xs text-muted-foreground mt-1">Insurance Verification</p>
       </div>
 
@@ -88,7 +88,7 @@ export function AppSidebar() {
             </span>
           </div>
           <div className="space-y-1">
-            {navItems.slice(2).map((item) => {
+            {navItems.slice(2).filter(item => item.to !== '/admin/practice-settings' || isAdmin).map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.to;
               return (

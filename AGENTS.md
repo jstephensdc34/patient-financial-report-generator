@@ -4,3 +4,6 @@
 - Keep financial calculation regression tests beside the calculator and run them with `bun test src/lib/estimateCalculator.test.ts`.
 - Render the single verification report at `/verification/:id/output`; redirect the legacy compact URL there to preserve existing links without maintaining two report layouts.
 - Share report-only HTML snapshots through an authenticated owner-checked edge function and private table; public reads require a hashed random bearer token, expiry, and revocation checks, and render in a script-free sandbox to protect PHI and isolate HTML.
+
+- Read buyer branding from the singleton practice_settings row through the shared React Query hook; only database-validated admins may edit it or upload public clinic logos, because public branding must not grant access to patient data.
+- Resolve patient links from the configured public app origin or the current origin; include clinic branding inside captured shared snapshots and retain script-free sandboxing, because links and reports must survive buyer deployment without fixed domains.

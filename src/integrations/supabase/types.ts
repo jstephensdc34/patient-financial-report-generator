@@ -137,6 +137,52 @@ export type Database = {
         }
         Relationships: []
       }
+      practice_settings: {
+        Row: {
+          address: string
+          contact_email: string
+          email_signature: string
+          email_signature_enabled: boolean
+          id: boolean
+          logo_url: string
+          phone: string
+          practice_name: string
+          public_app_url: string
+          tagline: string
+          updated_at: string
+          website_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          contact_email?: string
+          email_signature?: string
+          email_signature_enabled?: boolean
+          id?: boolean
+          logo_url?: string
+          phone?: string
+          practice_name?: string
+          public_app_url?: string
+          tagline?: string
+          updated_at?: string
+          website_url?: string
+        }
+        Update: {
+          address?: string
+          contact_email?: string
+          email_signature?: string
+          email_signature_enabled?: boolean
+          id?: boolean
+          logo_url?: string
+          phone?: string
+          practice_name?: string
+          public_app_url?: string
+          tagline?: string
+          updated_at?: string
+          website_url?: string
+        }
+        Relationships: []
+      }
       procedures: {
         Row: {
           baseline_cost: number

@@ -1,3 +1,5 @@
+import { usePracticeSettings } from '@/hooks/usePracticeSettings';
+import { getPublicAppOrigin } from '@/lib/practiceSettings';
 import { useState, type RefObject } from 'react';
 import { Link2, Loader2, ShieldOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,6 +10,7 @@ import { copyText } from '@/lib/clipboard';
 import { captureReportHtml } from '@/lib/reportSnapshot';
 
 export function ShareReportButton({ verificationId, planId, reportRef, disabled = false }: { verificationId: string; planId?: string; reportRef: RefObject<HTMLDivElement>; disabled?: boolean }) {
+  const { settings } = usePracticeSettings();
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<'create' | 'revoke' | null>(null);
   const { toast } = useToast();
@@ -23,7 +26,7 @@ export function ShareReportButton({ verificationId, planId, reportRef, disabled 
       if (error || data?.error) throw new Error(data?.error || 'Unable to share this report.');
       if (action === 'create') {
         if (!data?.token) throw new Error('Unable to create a report link.');
-        await copyText(`https://benefit-buddy-form.lovable.app/shared-report#${data.token}`);
+        await copyText(`${getPublicAppOrigin(settings.public_app_url, window.location.origin)}/shared-report#${data.token}`);
       }
       toast({ title: action === 'create' ? 'HTML URL Copied' : 'Shared Links Revoked', description: action === 'create' ? 'The report link is ready to paste and expires in 90 days.' : 'Previously shared links for this report no longer work.' });
     } catch (error) {

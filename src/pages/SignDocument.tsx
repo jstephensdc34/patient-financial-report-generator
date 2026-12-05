@@ -1,3 +1,4 @@
+import { PracticeBrand } from '@/components/PracticeBrand';
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -244,11 +245,7 @@ const SignDocument = () => {
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header with Logo */}
         <div className="text-center space-y-4">
-          <img 
-            src="/images/chiropractic_specialists_logo.jpg" 
-            alt="Chiropractic Specialists"
-            className="h-16 w-auto mx-auto"
-          />
+          <PracticeBrand contact className="max-w-lg mx-auto text-center [&>div]:justify-center" />
           <h1 className="text-2xl font-bold text-foreground">Insurance Benefits Verification</h1>
           <p className="text-muted-foreground">Please review and sign below</p>
           <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">

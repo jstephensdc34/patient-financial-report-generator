@@ -17,6 +17,10 @@ export interface TreatmentPlan {
   visits_per_week: number;
   total_visits: number;
   notes: string | null;
+  is_good_faith_estimate?: boolean;
+  include_payment_options?: boolean;
+  pay_in_full_discount_percent?: number;
+  installment_count?: number;
   created_at: string;
   updated_at: string;
   procedures?: TreatmentPlanProcedure[];
@@ -114,6 +118,31 @@ export const useDeleteTreatmentPlan = () => {
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['treatment_plans', vars.verification_id] });
+    },
+  });
+};
+
+export interface PlanEstimateOptions {
+  is_good_faith_estimate?: boolean;
+  include_payment_options?: boolean;
+  pay_in_full_discount_percent?: number;
+  installment_count?: number;
+}
+
+export const useUpdatePlanEstimateOptions = (planId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (changes: PlanEstimateOptions) => {
+      const { error } = await supabase.from('treatment_plans').update(changes).eq('id', planId);
+      if (error) throw error;
+    },
+    onMutate: async (changes) => {
+      await qc.cancelQueries({ queryKey: ['treatment_plan', planId] });
+      qc.setQueryData(['treatment_plan', planId], (old: TreatmentPlan | null | undefined) => (old ? { ...old, ...changes } : old));
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['treatment_plan', planId] });
+      qc.invalidateQueries({ queryKey: ['treatment_plans'] });
     },
   });
 };

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateEstimate } from './estimateCalculator';
+import { calculateEstimate, calculatePaymentOptions } from './estimateCalculator';
 import type { VerificationForm, Procedure, FeeSchedule } from '../types';
 
 const verification: VerificationForm = {
@@ -66,4 +66,18 @@ test('self-pay-only visits do not incur a copay', () => {
   const selfPay = { ...schedule, items: schedule.items.map(i => ({ ...i, covered: false })) };
   const { summary } = calculateEstimate(verification, selfPay, procedures, items(3, 3));
   assert.equal(summary.patientCopays, 0);
+});
+test('good faith estimate prices every service at self-pay with no insurance', () => {
+  const { summary, rows } = calculateEstimate(verification, schedule, procedures, items(3, 2), { goodFaithEstimate: true });
+  assert.equal(summary.insurancePays, 0);
+  assert.equal(summary.patientCopays, 0);
+  assert.equal(summary.patientPays, 400);
+  assert.equal(rows[0].patientSelfPay, 300);
+});
+
+test('pay in full applies the discount and installments split the total', () => {
+  const o = calculatePaymentOptions(400, 10, 3);
+  assert.equal(o.payInFullTotal, 360);
+  assert.equal(o.savings, 40);
+  assert.equal(o.monthlyPayment, 133.33);
 });

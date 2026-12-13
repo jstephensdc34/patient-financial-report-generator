@@ -49,8 +49,10 @@ export function calculateEstimate(
   verification: VerificationForm,
   feeSchedule: FeeSchedule | undefined,
   procedures: Procedure[],
-  planItems: PlanItem[]
+  planItems: PlanItem[],
+  options: { goodFaithEstimate?: boolean } = {}
 ): EstimateResult {
+  if (options.goodFaithEstimate) return calculateGoodFaithEstimate(procedures, planItems);
   // Mutable running totals applied across all procedures in order.
   // Use `remaining` when present, including an explicit 0 when the deductible is met.
   // Only fall back to `total` when no remaining amount exists on the record.
@@ -200,6 +202,46 @@ export function calculateEstimate(
   );
 
   return { rows, summary };
+}
+
+// Good Faith Estimate: uninsured/self-pay pricing. Insurance is ignored and
+// every service is priced at the procedure's self-pay (baseline) rate.
+function calculateGoodFaithEstimate(procedures: Procedure[], planItems: PlanItem[]): EstimateResult {
+  const rows: ProcedureEstimateRow[] = planItems
+    .filter((item) => item.visitCount > 0)
+    .map((item) => {
+      const procedure = procedures.find((p) => p.id === item.procedureId);
+      const feePerVisit = Number(procedure?.baselineCost || 0);
+      const total = round(feePerVisit * item.visitCount);
+      return {
+        procedureId: item.procedureId, procedureName: procedure?.name || 'Unknown', cptCode: procedure?.code || '',
+        visitCount: item.visitCount, feePerVisit, totalBilled: total, insurancePays: 0, patientPays: total,
+        patientToDeductible: 0, patientCoinsurance: 0, patientCopays: 0, patientSelfPay: total,
+        isCovered: false, visitsOverLimit: 0, notes: ['Self-pay / Uninsured (Good Faith Estimate)'],
+      };
+    });
+  const total = round(rows.reduce((sum, r) => sum + r.totalBilled, 0));
+  return {
+    rows,
+    summary: { totalBilled: total, insurancePays: 0, patientPays: total, patientToDeductible: 0, patientCoinsurance: 0, patientCopays: 0, patientSelfPay: total },
+  };
+}
+
+export interface PaymentOptions {
+  discountPercent: number;
+  payInFullTotal: number;
+  savings: number;
+  installments: number;
+  monthlyPayment: number;
+}
+
+// Pay-in-full discount and interest-free monthly plan for a patient total.
+export function calculatePaymentOptions(patientTotal: number, discountPercent: number, installments: number): PaymentOptions {
+  const pct = Math.min(100, Math.max(0, Number(discountPercent) || 0));
+  const months = Math.min(24, Math.max(1, Math.round(Number(installments) || 1)));
+  const total = Math.max(0, patientTotal);
+  const payInFullTotal = round(total * (1 - pct / 100));
+  return { discountPercent: pct, payInFullTotal, savings: round(total - payInFullTotal), installments: months, monthlyPayment: round(total / months) };
 }
 
 export const formatCurrency = (n: number) =>

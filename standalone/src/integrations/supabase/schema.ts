@@ -139,6 +139,7 @@ export type Database = {
       }
       practice_settings: {
         Row: {
+          default_gfe_disclaimer: string
           address: string
           contact_email: string
           email_signature: string
@@ -154,6 +155,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          default_gfe_disclaimer?: string
           address?: string
           contact_email?: string
           email_signature?: string
@@ -168,6 +170,7 @@ export type Database = {
           website_url?: string
         }
         Update: {
+          default_gfe_disclaimer?: string
           address?: string
           contact_email?: string
           email_signature?: string
@@ -336,6 +339,10 @@ export type Database = {
       }
       treatment_plans: {
         Row: {
+          include_payment_options: boolean
+          installment_count: number
+          is_good_faith_estimate: boolean
+          pay_in_full_discount_percent: number
           created_at: string
           id: string
           notes: string | null
@@ -348,6 +355,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          include_payment_options?: boolean
+          installment_count?: number
+          is_good_faith_estimate?: boolean
+          pay_in_full_discount_percent?: number
           created_at?: string
           id?: string
           notes?: string | null
@@ -359,6 +370,10 @@ export type Database = {
           weeks?: number
         }
         Update: {
+          include_payment_options?: boolean
+          installment_count?: number
+          is_good_faith_estimate?: boolean
+          pay_in_full_discount_percent?: number
           created_at?: string
           id?: string
           notes?: string | null

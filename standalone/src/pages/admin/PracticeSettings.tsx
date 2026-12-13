@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { usePracticeSettings, usePracticeAdmin, useSavePracticeSettings } from '@/hooks/usePracticeSettings';
-import { DEFAULT_PRACTICE_SETTINGS, validatePracticeSettings, type PracticeSettings } from '@/lib/practiceSettings';
+import { DEFAULT_PRACTICE_SETTINGS, STANDARD_GFE_DISCLAIMER, validatePracticeSettings, type PracticeSettings } from '@/lib/practiceSettings';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
@@ -70,6 +70,11 @@ export default function PracticeSettingsPage() {
           <section className="space-y-4"><h2 className="font-display text-lg font-semibold border-b border-border pb-3">Email Sign-off</h2>
             <div className="flex items-center gap-3"><Switch id="email_signature_enabled" checked={form.email_signature_enabled} onCheckedChange={value => update('email_signature_enabled', value)} /><Label htmlFor="email_signature_enabled">Include email sign-off</Label></div>
             <Textarea aria-label="Email sign-off signature" value={form.email_signature} disabled={!form.email_signature_enabled} placeholder={`Thank you,\n${form.practice_name}`} onChange={e => update('email_signature', e.target.value)} className="min-h-[120px]" />
+          </section>
+          <section className="space-y-4"><h2 className="font-display text-lg font-semibold border-b border-border pb-3">Good Faith Estimate Disclaimer</h2>
+            <p className="text-sm text-muted-foreground">Printed at the bottom of every Good Faith Estimate. Leave blank to use the standard No Surprises Act wording.</p>
+            <Textarea id="default_gfe_disclaimer" aria-label="Default Good Faith Estimate disclaimer" value={form.default_gfe_disclaimer} placeholder={STANDARD_GFE_DISCLAIMER} onChange={e => update('default_gfe_disclaimer', e.target.value)} className="min-h-[160px]" />
+            <Button type="button" variant="outline" size="sm" onClick={() => update('default_gfe_disclaimer', STANDARD_GFE_DISCLAIMER)} className="gap-2"><RotateCcw className="w-4 h-4" />Reset to Standard Wording</Button>
           </section>
         </div>
         <aside className="lg:border-l border-border lg:pl-6 space-y-4"><h2 className="text-sm font-semibold text-muted-foreground">Live Preview</h2><div className="border border-border rounded-lg p-5 bg-card"><PracticeBrand settings={form} contact /></div></aside>

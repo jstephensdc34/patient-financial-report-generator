@@ -141,6 +141,7 @@ export type Database = {
         Row: {
           address: string
           contact_email: string
+          default_gfe_disclaimer: string
           email_signature: string
           email_signature_enabled: boolean
           id: boolean
@@ -156,6 +157,7 @@ export type Database = {
         Insert: {
           address?: string
           contact_email?: string
+          default_gfe_disclaimer?: string
           email_signature?: string
           email_signature_enabled?: boolean
           id?: boolean
@@ -170,6 +172,7 @@ export type Database = {
         Update: {
           address?: string
           contact_email?: string
+          default_gfe_disclaimer?: string
           email_signature?: string
           email_signature_enabled?: boolean
           id?: boolean
@@ -338,7 +341,11 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          include_payment_options: boolean
+          installment_count: number
+          is_good_faith_estimate: boolean
           notes: string | null
+          pay_in_full_discount_percent: number
           total_visits: number
           updated_at: string
           user_id: string
@@ -350,7 +357,11 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          include_payment_options?: boolean
+          installment_count?: number
+          is_good_faith_estimate?: boolean
           notes?: string | null
+          pay_in_full_discount_percent?: number
           total_visits?: number
           updated_at?: string
           user_id: string
@@ -361,7 +372,11 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          include_payment_options?: boolean
+          installment_count?: number
+          is_good_faith_estimate?: boolean
           notes?: string | null
+          pay_in_full_discount_percent?: number
           total_visits?: number
           updated_at?: string
           user_id?: string

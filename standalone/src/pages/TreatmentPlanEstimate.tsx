@@ -1,6 +1,10 @@
 import { PracticeBrand } from '@/components/PracticeBrand';
 import { usePracticeSettings } from '@/hooks/usePracticeSettings';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { getGfeDisclaimer } from '@/lib/practiceSettings';
 import { ShareReportButton } from '@/components/ShareReportButton';
 import { useParams, Link } from 'react-router-dom';
 import { AppLayout } from '@/components/AppLayout';
@@ -15,12 +19,12 @@ import {
   useProcedures,
   useFeeSchedules,
 } from '@/hooks/useDatabase';
-import { useTreatmentPlan } from '@/hooks/useTreatmentPlans';
-import { calculateEstimate, formatCurrency, getRemainingDeductibleAmount, type PlanItem } from '@/lib/estimateCalculator';
+import { useTreatmentPlan, useUpdatePlanEstimateOptions } from '@/hooks/useTreatmentPlans';
+import { calculateEstimate, calculatePaymentOptions, formatCurrency, getRemainingDeductibleAmount, type PlanItem } from '@/lib/estimateCalculator';
 
 const TreatmentPlanEstimate = () => {
   const { id, planId } = useParams<{ id: string; planId: string }>();
-  const { isLoading: brandingLoading } = usePracticeSettings();
+  const { isLoading: brandingLoading, settings } = usePracticeSettings();
   const reportRef = useRef<HTMLDivElement>(null);
 
   const { data: verification, isLoading: vLoading } = useVerification(id || '');
@@ -28,6 +32,16 @@ const TreatmentPlanEstimate = () => {
   const { data: procedures = [], isLoading: proceduresLoading } = useProcedures();
   const { data: feeSchedules = [], isLoading: feesLoading } = useFeeSchedules();
   const { data: plan, isLoading: pLoading } = useTreatmentPlan(planId || '');
+  const updateOptions = useUpdatePlanEstimateOptions(planId || '');
+  const isGfe = !!plan?.is_good_faith_estimate;
+  const showPayment = !!plan?.include_payment_options;
+  const [discountInput, setDiscountInput] = useState('10');
+  const [monthsInput, setMonthsInput] = useState('3');
+  useEffect(() => {
+    if (!plan) return;
+    setDiscountInput(String(plan.pay_in_full_discount_percent ?? 10));
+    setMonthsInput(String(plan.installment_count ?? 3));
+  }, [plan?.id, plan?.pay_in_full_discount_percent, plan?.installment_count]);
 
   const insurance = insuranceCompanies.find((c) => c.id === verification?.insuranceCompanyId);
   const feeSchedule = feeSchedules.find((fs) => fs.insuranceId === verification?.insuranceCompanyId);
@@ -41,8 +55,8 @@ const TreatmentPlanEstimate = () => {
 
   const estimate = useMemo(() => {
     if (!verification) return null;
-    return calculateEstimate(verification, feeSchedule, procedures, planItems);
-  }, [verification, feeSchedule, procedures, planItems]);
+    return calculateEstimate(verification, feeSchedule, procedures, planItems, { goodFaithEstimate: isGfe });
+  }, [verification, feeSchedule, procedures, planItems, isGfe]);
 
   if (vLoading || pLoading) {
     return (
@@ -64,6 +78,21 @@ const TreatmentPlanEstimate = () => {
   }
 
   const handlePrint = () => window.print();
+  const payment = calculatePaymentOptions(
+    estimate?.summary.patientPays || 0,
+    plan.pay_in_full_discount_percent ?? 10,
+    plan.installment_count ?? 3,
+  );
+  const commitDiscount = () => {
+    const value = Math.min(100, Math.max(0, Number(discountInput) || 0));
+    setDiscountInput(String(value));
+    if (value !== plan.pay_in_full_discount_percent) updateOptions.mutate({ pay_in_full_discount_percent: value });
+  };
+  const commitMonths = () => {
+    const value = Math.min(24, Math.max(1, Math.round(Number(monthsInput) || 1)));
+    setMonthsInput(String(value));
+    if (value !== plan.installment_count) updateOptions.mutate({ installment_count: value });
+  };
   const hasOverages = estimate?.rows.some((r) => r.visitsOverLimit > 0);
   const remainingDeductible = Math.max(
     getRemainingDeductibleAmount(verification.individualDeductible),
@@ -86,13 +115,36 @@ const TreatmentPlanEstimate = () => {
           </Button>
           <ShareReportButton verificationId={verification.id} planId={plan.id} reportRef={reportRef} disabled={brandingLoading || insuranceLoading || proceduresLoading || feesLoading} />
         </PageHeader>
+        <div className="max-w-4xl mx-auto mb-4 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border border-border bg-muted/40 p-4">
+          <div className="flex items-center gap-3">
+            <Switch id="gfe-toggle" checked={isGfe} onCheckedChange={(v) => updateOptions.mutate({ is_good_faith_estimate: v })} />
+            <Label htmlFor="gfe-toggle">Good Faith Estimate (Self-Pay / Uninsured)</Label>
+          </div>
+          <div className="flex items-center gap-3">
+            <Switch id="payment-toggle" checked={showPayment} onCheckedChange={(v) => updateOptions.mutate({ include_payment_options: v })} />
+            <Label htmlFor="payment-toggle">Include Payment Options</Label>
+          </div>
+          {showPayment && (
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Label htmlFor="discount-input" className="whitespace-nowrap">Pay-in-full discount %</Label>
+                <Input id="discount-input" type="number" min={0} max={100} className="w-20" value={discountInput} onChange={(e) => setDiscountInput(e.target.value)} onBlur={commitDiscount} />
+              </div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="months-input" className="whitespace-nowrap">Monthly installments</Label>
+                <Input id="months-input" type="number" min={1} max={24} className="w-20" value={monthsInput} onChange={(e) => setMonthsInput(e.target.value)} onBlur={commitMonths} />
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       <div ref={reportRef} className="bg-card rounded-xl border border-border p-4 sm:p-8 max-w-4xl mx-auto shadow-card print:shadow-none print:border-none print:p-0 space-y-6">
         <div className="border-b border-border pb-4">
           <PracticeBrand compact contact className="mb-3" />
-          <h1 className="text-3xl font-bold">Treatment Cost Estimate</h1>
+          <h1 className="text-3xl font-bold">{isGfe ? 'Good Faith Estimate of Expected Charges' : 'Treatment Cost Estimate'}</h1>
           <p className="text-muted-foreground mt-1">Prepared for {verification.patientName}</p>
+          {isGfe && <p className="text-sm text-muted-foreground mt-1">Prepared under the No Surprises Act for uninsured or self-pay care.</p>}
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
@@ -102,7 +154,7 @@ const TreatmentPlanEstimate = () => {
           </div>
           <div>
             <p className="text-muted-foreground">Insurance</p>
-            <p className="font-semibold">{insurance?.name || '—'}</p>
+            <p className="font-semibold">{isGfe ? 'NA (Self-pay)' : insurance?.name || 'NA'}</p>
           </div>
           <div>
             <p className="text-muted-foreground">Verified On</p>
@@ -143,7 +195,7 @@ const TreatmentPlanEstimate = () => {
                   <TableCell className="text-right">{r.visitCount}</TableCell>
                   <TableCell className="text-right">{formatCurrency(r.feePerVisit)}</TableCell>
                   <TableCell className="text-right">{formatCurrency(r.totalBilled)}</TableCell>
-                  <TableCell className="text-right">{formatCurrency(r.insurancePays)}</TableCell>
+                  <TableCell className="text-right">{isGfe ? 'NA' : formatCurrency(r.insurancePays)}</TableCell>
                   <TableCell className="text-right font-semibold">{formatCurrency(r.patientPays)}</TableCell>
                 </TableRow>
               ))}
@@ -161,14 +213,14 @@ const TreatmentPlanEstimate = () => {
           </div>
         )}
 
-        <section className="bg-muted/40 rounded-lg p-5 space-y-3">
+        <section className="bg-muted/40 rounded-lg p-5 space-y-3 break-inside-avoid">
           <h2 className="text-xl font-bold">Estimate Summary</h2>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div className="text-muted-foreground">Total Billed</div>
             <div className="text-right font-medium">{formatCurrency(estimate?.summary.totalBilled || 0)}</div>
 
             <div className="text-muted-foreground">Estimated Insurance Portion</div>
-            <div className="text-right font-medium">{formatCurrency(estimate?.summary.insurancePays || 0)}</div>
+            <div className="text-right font-medium">{isGfe ? 'NA' : formatCurrency(estimate?.summary.insurancePays || 0)}</div>
 
             <div className="border-t border-border pt-2 font-semibold">Estimated Patient Responsibility</div>
             <div className="border-t border-border pt-2 text-right text-lg font-bold text-primary">
@@ -176,7 +228,7 @@ const TreatmentPlanEstimate = () => {
             </div>
           </div>
 
-          <div className="pt-3 mt-3 border-t border-border">
+          {!isGfe && <div className="pt-3 mt-3 border-t border-border">
             <p className="text-xs text-muted-foreground mb-2">Patient portion breakdown:</p>
             <div className="grid grid-cols-2 gap-2 text-sm">
               <div>Toward Deductible</div>
@@ -188,10 +240,45 @@ const TreatmentPlanEstimate = () => {
               <div>Self-Pay Services</div>
               <div className="text-right">{formatCurrency(estimate?.summary.patientSelfPay || 0)}</div>
             </div>
-          </div>
+          </div>}
         </section>
 
-        <section className="text-xs text-muted-foreground border-t border-border pt-4">
+        {showPayment && (estimate?.summary.patientPays || 0) > 0 && (
+          <section className="break-inside-avoid">
+            <h2 className="text-xl font-bold mb-3">Payment Options</h2>
+            <div className="grid sm:grid-cols-2 print:grid-cols-2 gap-4">
+              <div className="rounded-lg border-2 border-primary p-5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold">Option A: Pay in Full &amp; Save</h3>
+                  {payment.discountPercent > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">Save {payment.discountPercent}%</span>}
+                </div>
+                <p className="text-3xl font-bold text-primary">{formatCurrency(payment.payInFullTotal)}</p>
+                <p className="text-sm text-muted-foreground">
+                  {payment.savings > 0 ? <>You save {formatCurrency(payment.savings)} when paid at the start of care.</> : 'One payment at the start of care.'}
+                </p>
+              </div>
+              <div className="rounded-lg border border-border p-5 space-y-2">
+                <h3 className="font-semibold">Option B: Monthly Payment Plan</h3>
+                <p className="text-3xl font-bold">{formatCurrency(payment.monthlyPayment)}<span className="text-base font-medium text-muted-foreground"> / month</span></p>
+                <p className="text-sm text-muted-foreground">Flexible, interest-free budgeting over {payment.installments} month{payment.installments === 1 ? '' : 's'} ({formatCurrency(estimate?.summary.patientPays || 0)} total).</p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {isGfe ? (
+        <section className="text-xs text-muted-foreground border-t border-border pt-4 break-inside-avoid space-y-2">
+          <p className="font-semibold text-foreground">Good Faith Estimate Disclaimer</p>
+          <p className="whitespace-pre-line">{getGfeDisclaimer(settings)}</p>
+          <p>
+            Questions or disputes: contact {settings.practice_name}
+            {settings.phone ? ` at ${settings.phone}` : ''}{settings.contact_email ? ` or ${settings.contact_email}` : ''}
+            {settings.address ? `, ${settings.address}` : ''}.
+          </p>
+          <p className="italic">Estimate prepared {new Date().toLocaleDateString('en-US')} for {verification.patientName}. All services are priced at our self-pay rate.</p>
+        </section>
+        ) : (
+        <section className="text-xs text-muted-foreground border-t border-border pt-4 break-inside-avoid">
           <p className="font-semibold mb-1">How this estimate works:</p>
           <ul className="list-disc pl-5 space-y-1">
             <li>For covered services, your remaining deductible ({formatCurrency(remainingDeductible)}) is applied first.</li>
@@ -205,6 +292,7 @@ const TreatmentPlanEstimate = () => {
             claim processing, plan changes, deductible/visits already used elsewhere, or services rendered.
           </p>
         </section>
+        )}
       </div>
     </AppLayout>
   );

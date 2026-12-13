@@ -15,6 +15,13 @@
       "when": 1796470583067,
       "tag": "0001_open_admin_panel_to_all_users",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797173305874,
+      "tag": "0002_gfe_and_payment_options",
+      "breakpoints": true
     }
   ]
 }

@@ -11,7 +11,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useInsuranceCompanies, useAddInsuranceCompany, useUpdateInsuranceCompany, useDeleteInsuranceCompany } from '@/hooks/useDatabase';
 import { useToast } from '@/hooks/use-toast';
 import type { InsuranceCompany, CoveredServices } from '@/types';
-import { Plus, Pencil, Trash2, Building2, Phone, DollarSign, ClipboardCheck } from 'lucide-react';
+import { Plus, Pencil, Trash2, Building2, DollarSign, ClipboardCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const SERVICE_CATEGORIES = [
@@ -34,14 +34,13 @@ const InsuranceAdmin = () => {
   
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingCompany, setEditingCompany] = useState<InsuranceCompany | null>(null);
-  const [form, setForm] = useState<{ name: string; phone: string; defaultCoveredServices: CoveredServices }>({ 
+  const [form, setForm] = useState<{ name: string; defaultCoveredServices: CoveredServices }>({ 
     name: '', 
-    phone: '',
     defaultCoveredServices: {}
   });
 
   const resetForm = () => {
-    setForm({ name: '', phone: '', defaultCoveredServices: {} });
+    setForm({ name: '', defaultCoveredServices: {} });
     setEditingCompany(null);
   };
 
@@ -62,14 +61,12 @@ const InsuranceAdmin = () => {
         await updateInsuranceCompany.mutateAsync({
           id: editingCompany.id,
           name: form.name,
-          phone: form.phone || undefined,
           defaultCoveredServices: form.defaultCoveredServices,
         });
         toast({ title: 'Insurance Company Updated' });
       } else {
         await addInsuranceCompany.mutateAsync({
           name: form.name,
-          phone: form.phone || undefined,
           defaultCoveredServices: form.defaultCoveredServices,
         });
         toast({ title: 'Insurance Company Added' });
@@ -89,7 +86,6 @@ const InsuranceAdmin = () => {
     setEditingCompany(company);
     setForm({
       name: company.name,
-      phone: company.phone || '',
       defaultCoveredServices: company.defaultCoveredServices || {},
     });
     setIsDialogOpen(true);
@@ -141,7 +137,7 @@ const InsuranceAdmin = () => {
               </DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-6 mt-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
                 <div className="space-y-2">
                   <Label htmlFor="name">Company Name</Label>
                   <Input
@@ -149,15 +145,6 @@ const InsuranceAdmin = () => {
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="e.g., Blue Cross Blue Shield"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Phone Number (optional)</Label>
-                  <Input
-                    id="phone"
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    placeholder="e.g., 1-800-555-0100"
                   />
                 </div>
               </div>
@@ -254,12 +241,6 @@ const InsuranceAdmin = () => {
                     </div>
                   </div>
                   <p className="font-medium mb-1">{company.name}</p>
-                  {company.phone && (
-                    <p className="text-sm text-muted-foreground flex items-center gap-1">
-                      <Phone className="w-3 h-3" />
-                      {company.phone}
-                    </p>
-                  )}
                 </div>
               ))}
               {insuranceCompanies.length === 0 && (

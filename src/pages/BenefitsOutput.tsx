@@ -222,9 +222,6 @@ const BenefitsOutput = () => {
             <p><span className="text-muted-foreground">Patient:</span> <strong>{verification.patientName}</strong></p>
             <p><span className="text-muted-foreground">Date:</span> <strong>{verification.date}</strong></p>
             <p><span className="text-muted-foreground">Insurance:</span> <strong>{insurance?.name || 'NA'}</strong></p>
-            {insurance?.phone && (
-              <p><span className="text-muted-foreground">Phone:</span> <strong>{insurance.phone}</strong></p>
-            )}
           </div>
           <div className="text-right">
             <PracticeBrand compact contact className="mb-2 max-w-sm" />

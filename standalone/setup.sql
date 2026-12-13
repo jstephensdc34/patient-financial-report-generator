@@ -316,5 +316,73 @@ DROP POLICY IF EXISTS "Staff practice logos UPDATE" ON storage.objects;
 CREATE POLICY "Staff practice logos UPDATE" ON storage.objects FOR UPDATE TO authenticated USING (bucket_id='practice-logos') WITH CHECK (bucket_id='practice-logos');
 DROP POLICY IF EXISTS "Staff practice logos DELETE" ON storage.objects;
 CREATE POLICY "Staff practice logos DELETE" ON storage.objects FOR DELETE TO authenticated USING (bucket_id='practice-logos');
+-- ===== Starter data (safe to re-run: only adds rows that are missing; edit freely afterwards) =====
+WITH p(cpt_code, name, baseline_cost) AS (VALUES
+ ('98940','Chiropractic Adjustment (1-2 Spinal Regions)',65),('98941','Chiropractic Adjustment (3-4 Spinal Regions)',80),
+ ('98942','Chiropractic Adjustment (5 Spinal Regions)',95),('98943','Extremity Adjustment (Shoulder, Knee, Wrist, Ankle, etc.)',55),
+ ('99202','New Patient Exam (Focused)',125),('99203','New Patient Exam (Standard Comprehensive)',175),
+ ('99204','New Patient Exam (Extended / Complex)',240),('99212','Established Patient Re-Exam (Brief)',75),
+ ('99213','Established Patient Re-Exam (Standard)',115),('72040','Cervical Spine X-Ray (2-3 Views)',110),
+ ('72070','Thoracic Spine X-Ray (2 Views)',110),('72100','Lumbar Spine X-Ray (2-3 Views)',120),
+ ('97110','Therapeutic Exercise (Strength & Mobility, 15 min)',60),('97112','Neuromuscular Re-Education (Balance & Posture, 15 min)',65),
+ ('97140','Manual Therapy / Soft Tissue Release (15 min)',60),('97530','Therapeutic Activities (Functional Movement, 15 min)',65),
+ ('97012','Mechanical Traction / Spinal Decompression',45),('97014','Electrical Muscle Stimulation (Unattended)',35),
+ ('97035','Therapeutic Ultrasound (15 min)',40),('97010','Hot or Cold Pack Therapy',20),
+ ('97810','Acupuncture, Initial 15 Min (Without Stim)',85),('97811','Acupuncture, Each Additional 15 Min (Without Stim)',55),
+ ('97813','Acupuncture, Initial 15 Min (With Electrical Stim)',95),('97124','Therapeutic Massage (15 min)',50))
+INSERT INTO public.procedures (cpt_code, name, baseline_cost)
+SELECT cpt_code, name, baseline_cost FROM p
+WHERE NOT EXISTS (SELECT 1 FROM public.procedures x WHERE x.cpt_code = p.cpt_code);
+
+WITH i(name, phone, ex, xr, th, sp, es, ac, ma) AS (VALUES
+ ('Blue Cross Blue Shield (BCBS)','(800) 555-0101',true,true,true,true,false,false,false),
+ ('UnitedHealthcare (UHC)','(800) 555-0102',true,true,true,true,false,false,false),
+ ('Aetna','(800) 555-0103',true,true,true,true,false,false,false),
+ ('Cigna','(800) 555-0104',true,true,true,true,false,false,false),
+ ('Humana','(800) 555-0105',true,true,true,true,false,false,false),
+ ('Medicare (Part B)','(800) 555-0106',false,false,false,true,false,false,false),
+ ('Self-Pay / Uninsured',NULL,false,false,false,false,false,false,false))
+INSERT INTO public.insurance_companies (name, phone, default_covered_exams, default_covered_xrays, default_covered_therapies,
+  default_covered_spinal_adjustment, default_covered_extraspinal_adjustment, default_covered_acupuncture, default_covered_massage)
+SELECT name, phone, ex, xr, th, sp, es, ac, ma FROM i
+WHERE NOT EXISTS (SELECT 1 FROM public.insurance_companies x WHERE x.name = i.name);
+
+-- Fee schedules: covered services use the standard fee; everything else uses the self-pay fee.
+WITH sp(cpt_code, self_pay) AS (VALUES
+ ('98940',55),('98941',65),('98942',75),('98943',45),('99202',100),('99203',140),('99204',195),('99212',60),
+ ('99213',90),('72040',85),('72070',85),('72100',95),('97110',45),('97112',50),('97140',45),('97530',50),
+ ('97012',35),('97014',25),('97035',30),('97010',15),('97810',70),('97811',45),('97813',80),('97124',40)),
+cat AS (
+ SELECT pr.id, pr.baseline_cost, sp.self_pay, CASE
+   WHEN pr.cpt_code IN ('98940','98941','98942') THEN 'spinal'
+   WHEN pr.cpt_code = '98943' THEN 'extraspinal'
+   WHEN pr.cpt_code LIKE '992%' THEN 'exam'
+   WHEN pr.cpt_code LIKE '72%' THEN 'xray'
+   WHEN pr.cpt_code LIKE '978%' THEN 'acupuncture'
+   WHEN pr.cpt_code = '97124' THEN 'massage'
+   ELSE 'therapy' END AS kind
+ FROM public.procedures pr JOIN sp ON sp.cpt_code = pr.cpt_code),
+rows AS (
+ SELECT ic.id AS insurance_company_id, cat.id AS procedure_id,
+   CASE WHEN ic.name = 'Self-Pay / Uninsured' THEN false
+        WHEN ic.name = 'Medicare (Part B)' THEN cat.kind = 'spinal'
+        ELSE cat.kind IN ('spinal','exam','xray','therapy') END AS is_covered,
+   cat.baseline_cost, cat.self_pay
+ FROM public.insurance_companies ic CROSS JOIN cat
+ WHERE ic.name IN ('Blue Cross Blue Shield (BCBS)','UnitedHealthcare (UHC)','Aetna','Cigna','Humana','Medicare (Part B)','Self-Pay / Uninsured'))
+INSERT INTO public.fee_schedules (insurance_company_id, procedure_id, is_covered, fee_amount)
+SELECT insurance_company_id, procedure_id, is_covered, CASE WHEN is_covered THEN baseline_cost ELSE self_pay END FROM rows
+ON CONFLICT (insurance_company_id, procedure_id) DO NOTHING;
+
+WITH d(title, content, is_default) AS (VALUES
+ ('Verification of Benefits Disclaimer','The benefit information in this report was obtained from your insurance company and is an estimate only. It is not a guarantee of coverage or payment. Your final financial responsibility is determined by your insurer when claims are processed, and you are responsible for any balance not paid by insurance.',true),
+ ('Financial Responsibility & Payment Policy','Copays, coinsurance, and any unmet deductible are due at the time of service. I authorize the clinic to submit claims to my insurance company on my behalf and to release the information needed to process those claims. I understand I am responsible for any amount my insurance does not pay.',true),
+ ('Non-Covered Services Acknowledgment','Some recommended exams, therapies, or maintenance visits may not be covered by my insurance plan. I understand that any non-covered services are my financial responsibility and will be billed at this practice''s self-pay rate.',true),
+ ('Medicare Part B Non-Covered Services Notice','Medicare Part B covers only active, medically necessary manual manipulation of the spine. Medicare does not cover examinations, X-rays, therapies, extremity adjustments, or maintenance care performed by a chiropractor. I understand these services are my financial responsibility.',false),
+ ('Good Faith Estimate Notice – No Surprises Act','You are receiving a Good Faith Estimate of expected charges because you are uninsured or not using insurance. Actual charges may differ if additional services are recommended or your care changes. If you are billed $400 or more above this estimate, you have the right to dispute the bill. Keep a copy of this estimate for your records.',false))
+INSERT INTO public.disclosures (title, content, is_active, is_default)
+SELECT title, content, true, is_default FROM d
+WHERE NOT EXISTS (SELECT 1 FROM public.disclosures x WHERE x.title = d.title);
+
 COMMIT;
 -- This installer does not disable email confirmation or enable OAuth providers.

@@ -17,4 +17,7 @@ for name in {**package.get('dependencies',{}),**package.get('devDependencies',{}
  if 'lovable' in name or 'drizzle' in name:violations.append(name)
 assert not (root/'supabase/functions').exists()
 assert not violations,'\n'.join(violations)
-print('Buyer source portability checks passed.')
+readme=(root/'README.md').read_text()
+expected_deploy_url='https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjstephensdc34%2Fpatient-financial-report-generator&env=VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY&envDescription=Get%20these%20from%20your%20Supabase%20Project%20Settings%20-%20API.'
+assert expected_deploy_url in readme,'README deploy button must use the approved repository and environment-variable prompt.'
+print('Buyer source portability and deploy-button checks passed.')

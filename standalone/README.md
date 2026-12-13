@@ -21,7 +21,9 @@ A white-label clinic application for insurance benefits verification, patient fi
 
 ## Deploy button
 
-The final one-click button needs your actual accessible template repository URL. No working clone link is claimed until that URL is supplied. The button will request `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; database creation and running setup.sql remain buyer steps.
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fjstephensdc34%2Fpatient-financial-report-generator&env=VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY&envDescription=Get%20these%20from%20your%20Supabase%20Project%20Settings%20-%20API.)
+
+The button clones **https://github.com/jstephensdc34/patient-financial-report-generator** and prompts for exactly `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Create the database project and run **setup.sql** using steps 1–3 above; the deploy button does not perform those database setup steps.
 
 ## Patient signing and sharing
 

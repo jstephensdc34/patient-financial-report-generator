@@ -12,7 +12,8 @@
 - [x] Source portability scan passes.
 
 ## Required before commercial release
-- [ ] Put this folder's contents at the root of the buyer-facing repository and supply its accessible URL for the final clone button.
+- [x] Add the one-click clone button for https://github.com/jstephensdc34/patient-financial-report-generator, requesting only VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.
+- [ ] Put this folder's contents at the root of the buyer-facing repository and confirm the repository is publicly accessible for cloning.
 - [ ] Run setup.sql in a new buyer-owned hosted project. Local tests use minimal auth/storage compatibility schemas; they are not proof of native hosted-service configuration.
 - [ ] Confirm native signup/email confirmation/login and upload/read/update/delete of a real clinic logo through storage.
 - [ ] Deploy on Vercel and verify HTTPS origins, SPA rewrites, anonymous token headers and direct links on refresh.

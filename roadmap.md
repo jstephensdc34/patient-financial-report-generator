@@ -3,7 +3,7 @@
 - [x] Prepare independent buyer source, rebrand, and Vercel configuration without changing the managed preview.
 - [x] Add standalone setup.sql and direct token-protected signing/sharing.
 - [x] Test installer reruns, ownership, anonymous security, reports, signing, and printing against an isolated local database/API.
-- [ ] Supply final one-click clone URL (waiting for the buyer-facing repository URL).
+- [x] Add the one-click Vercel clone URL for https://github.com/jstephensdc34/patient-financial-report-generator with the two required buyer environment variables.
 - [ ] Verify native email/password auth, logo uploads, and deployment against a buyer-owned project and Vercel (requires external deployment access).
 
 - [x] Replace Email for Signature with a copyable email preview.

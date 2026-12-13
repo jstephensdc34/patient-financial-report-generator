@@ -334,17 +334,17 @@ INSERT INTO public.procedures (cpt_code, name, baseline_cost)
 SELECT cpt_code, name, baseline_cost FROM p
 WHERE NOT EXISTS (SELECT 1 FROM public.procedures x WHERE x.cpt_code = p.cpt_code);
 
-WITH i(name, phone, ex, xr, th, sp, es, ac, ma) AS (VALUES
- ('Blue Cross Blue Shield (BCBS)','(800) 555-0101',true,true,true,true,false,false,false),
- ('UnitedHealthcare (UHC)','(800) 555-0102',true,true,true,true,false,false,false),
- ('Aetna','(800) 555-0103',true,true,true,true,false,false,false),
- ('Cigna','(800) 555-0104',true,true,true,true,false,false,false),
- ('Humana','(800) 555-0105',true,true,true,true,false,false,false),
- ('Medicare (Part B)','(800) 555-0106',false,false,false,true,false,false,false),
- ('Self-Pay / Uninsured',NULL,false,false,false,false,false,false,false))
-INSERT INTO public.insurance_companies (name, phone, default_covered_exams, default_covered_xrays, default_covered_therapies,
+WITH i(name, ex, xr, th, sp, es, ac, ma) AS (VALUES
+ ('Blue Cross Blue Shield (BCBS)',true,true,true,true,false,false,false),
+ ('UnitedHealthcare (UHC)',true,true,true,true,false,false,false),
+ ('Aetna',true,true,true,true,false,false,false),
+ ('Cigna',true,true,true,true,false,false,false),
+ ('Humana',true,true,true,true,false,false,false),
+ ('Medicare (Part B)',false,false,false,true,false,false,false),
+ ('Self-Pay / Uninsured',false,false,false,false,false,false,false))
+INSERT INTO public.insurance_companies (name, default_covered_exams, default_covered_xrays, default_covered_therapies,
   default_covered_spinal_adjustment, default_covered_extraspinal_adjustment, default_covered_acupuncture, default_covered_massage)
-SELECT name, phone, ex, xr, th, sp, es, ac, ma FROM i
+SELECT name, ex, xr, th, sp, es, ac, ma FROM i
 WHERE NOT EXISTS (SELECT 1 FROM public.insurance_companies x WHERE x.name = i.name);
 
 -- Fee schedules: covered services use the standard fee; everything else uses the self-pay fee.

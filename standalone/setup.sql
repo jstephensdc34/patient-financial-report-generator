@@ -357,13 +357,13 @@ INSERT INTO public.insurance_companies (name, default_covered_exams, default_cov
 SELECT name, ex, xr, th, sp, es, ac, ma FROM i
 WHERE NOT EXISTS (SELECT 1 FROM public.insurance_companies x WHERE x.name = i.name);
 
--- Fee schedules: covered services use the standard fee; everything else uses the self-pay fee.
-WITH sp(cpt_code, self_pay) AS (VALUES
- ('98940',55),('98941',65),('98942',75),('98943',45),('99202',100),('99203',140),('99204',195),('99212',60),
- ('99213',90),('72040',85),('72070',85),('72100',95),('97110',45),('97112',50),('97140',45),('97530',50),
- ('97012',35),('97014',25),('97035',30),('97010',15),('97810',70),('97811',45),('97813',80),('97124',40)),
+-- Starter fee schedules preserve coverage presets but leave all clinic-specific amounts blank.
+WITH sp(cpt_code) AS (VALUES
+ ('98940'),('98941'),('98942'),('98943'),('99202'),('99203'),('99204'),('99212'),
+ ('99213'),('72040'),('72070'),('72100'),('97110'),('97112'),('97140'),('97530'),
+ ('97012'),('97014'),('97035'),('97010'),('97810'),('97811'),('97813'),('97124')),
 cat AS (
- SELECT pr.id, pr.baseline_cost, sp.self_pay, CASE
+ SELECT pr.id, CASE
    WHEN pr.cpt_code IN ('98940','98941','98942') THEN 'spinal'
    WHEN pr.cpt_code = '98943' THEN 'extraspinal'
    WHEN pr.cpt_code LIKE '992%' THEN 'exam'
@@ -376,12 +376,11 @@ rows AS (
  SELECT ic.id AS insurance_company_id, cat.id AS procedure_id,
    CASE WHEN ic.name = 'Self-Pay / Uninsured' THEN false
         WHEN ic.name = 'Medicare (Part B)' THEN cat.kind = 'spinal'
-        ELSE cat.kind IN ('spinal','exam','xray','therapy') END AS is_covered,
-   cat.baseline_cost, cat.self_pay
+        ELSE cat.kind IN ('spinal','exam','xray','therapy') END AS is_covered
  FROM public.insurance_companies ic CROSS JOIN cat
  WHERE ic.name IN ('Blue Cross Blue Shield (BCBS)','UnitedHealthcare (UHC)','Aetna','Cigna','Humana','Medicare (Part B)','Self-Pay / Uninsured'))
 INSERT INTO public.fee_schedules (insurance_company_id, procedure_id, is_covered, fee_amount)
-SELECT insurance_company_id, procedure_id, is_covered, CASE WHEN is_covered THEN baseline_cost ELSE self_pay END FROM rows
+SELECT insurance_company_id, procedure_id, is_covered, NULL FROM rows
 ON CONFLICT (insurance_company_id, procedure_id) DO NOTHING;
 
 WITH d(title, content, is_default) AS (VALUES

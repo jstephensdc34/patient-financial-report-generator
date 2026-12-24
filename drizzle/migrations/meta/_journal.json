@@ -29,6 +29,13 @@
       "when": 1798120323061,
       "tag": "0003_shared_records_privacy_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798120788320,
+      "tag": "0004_remove_anonymous_signature_listing",
+      "breakpoints": true
     }
   ]
 }

@@ -102,7 +102,7 @@ const ProceduresAdmin = () => {
     <AppLayout>
       <PageHeader 
         title="Procedures" 
-        description="Manage chiropractic procedures and their baseline costs"
+        description="Manage clinic procedures and their baseline costs"
       >
         <Dialog open={isDialogOpen} onOpenChange={(open) => {
           setIsDialogOpen(open);

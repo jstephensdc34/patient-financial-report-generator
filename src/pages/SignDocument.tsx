@@ -1,4 +1,6 @@
 import { PracticeBrand } from '@/components/PracticeBrand';
+import { usePracticeSettings } from '@/hooks/usePracticeSettings';
+import { getPatientLabels } from '@/lib/practiceSettings';
 import { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -71,6 +73,7 @@ interface SigningData {
 const SignDocument = () => {
   const { token } = useParams<{ token: string }>();
   const { toast } = useToast();
+  const { settings: practiceSettings } = usePracticeSettings();
   const [signingData, setSigningData] = useState<SigningData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -261,7 +264,7 @@ const SignDocument = () => {
             <div>
               <h3 className="font-display font-semibold text-primary mb-3">Patient Information</h3>
               <div className="space-y-2 text-sm">
-                <p><span className="text-muted-foreground">Name:</span> <strong>{verification.patientName}</strong></p>
+                <p><span className="text-muted-foreground">{practiceSettings.privacy_mode ? getPatientLabels(practiceSettings).short : 'Name'}:</span> <strong>{verification.patientName}</strong></p>
                 <p><span className="text-muted-foreground">Date:</span> <strong>{verification.date}</strong></p>
               </div>
             </div>

@@ -1,6 +1,9 @@
 # Architecture rules
 - This directory is an independent buyer-owned React/Vite application; never import managed-preview files from its parent, because buyers deploy it separately.
-- Read clinic branding through the shared singleton settings hook; all signed-in staff may edit settings, while patient rows remain owner-scoped.
+- Read clinic branding through the shared singleton settings hook; all signed-in staff may edit settings.
+- Share patient rows clinic-wide: every signed-in account may read, update and delete all of them while inserts record the creator; never reintroduce per-login scoping, because staff share one worklist.
+- Run retention purges in the browser from the dashboard with ordinary deletes and database cascades; no Edge Functions or scheduled jobs.
+- Take every patient identifier label from getPatientLabels so Privacy Mode relabels all screens and captured reports together.
 - Authenticate public report requests with an isolated client and a bearer-token header independently checked by RLS; filters alone are not authorization.
 - Store only token hashes, immutable patient-facing signing payloads and script-free HTML snapshots; database triggers enforce expiry and signature transitions atomically.
 - Keep the complete repeat-safe installer in setup.sql; no Edge Functions or client RPC workflows are required.

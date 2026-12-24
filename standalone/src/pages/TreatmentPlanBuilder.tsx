@@ -16,11 +16,14 @@ import {
 } from '@/hooks/useDatabase';
 import { useSaveTreatmentPlan, useTreatmentPlansForVerification, useDeleteTreatmentPlan } from '@/hooks/useTreatmentPlans';
 import { useToast } from '@/hooks/use-toast';
+import { usePracticeSettings } from '@/hooks/usePracticeSettings';
+import { getPatientLabels } from '@/lib/practiceSettings';
 
 const TreatmentPlanBuilder = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { settings: practiceSettings } = usePracticeSettings();
 
   const { data: verification, isLoading } = useVerification(id || '');
   const { data: insuranceCompanies = [] } = useInsuranceCompanies();
@@ -130,7 +133,7 @@ const TreatmentPlanBuilder = () => {
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
             <div>
-              <p className="text-muted-foreground">Patient</p>
+              <p className="text-muted-foreground">{getPatientLabels(practiceSettings).short}</p>
               <p className="font-medium">{verification.patientName}</p>
             </div>
             <div>

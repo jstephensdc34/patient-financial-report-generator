@@ -148,7 +148,9 @@ export type Database = {
           logo_url: string
           phone: string
           practice_name: string
+          privacy_mode: boolean
           public_app_url: string
+          retention_days: number
           tagline: string
           updated_at: string
           website_url: string
@@ -164,7 +166,9 @@ export type Database = {
           logo_url?: string
           phone?: string
           practice_name?: string
+          privacy_mode?: boolean
           public_app_url?: string
+          retention_days?: number
           tagline?: string
           updated_at?: string
           website_url?: string
@@ -179,7 +183,9 @@ export type Database = {
           logo_url?: string
           phone?: string
           practice_name?: string
+          privacy_mode?: boolean
           public_app_url?: string
+          retention_days?: number
           tagline?: string
           updated_at?: string
           website_url?: string

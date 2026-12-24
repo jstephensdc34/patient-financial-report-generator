@@ -59,9 +59,11 @@ class Security(unittest.TestCase):
         self.assertEqual(r.status_code,201,r.text)
         return token,r.json()[0]
     def submission(self): return {'signature_data':'data:image/png;base64,'+'A'*200,'disclosure_initials':{DA:'AB'},'signer_user_agent':'Local regression test'}
-    def test_01_owner_only_patients(self):
-        r=request('GET','verifications',A);self.assertEqual(r.status_code,200,r.text);self.assertFalse(any(x['id']==VB for x in r.json()))
+    def test_01_staff_share_patients_and_anonymous_sees_none(self):
+        for user in (A,B):
+            r=request('GET','verifications',user);self.assertEqual(r.status_code,200,r.text);ids={x['id'] for x in r.json()};self.assertTrue({VA,VB}<=ids)
         self.assertEqual(request('GET','verifications',token='a'*64).status_code,401)
+        self.assertEqual(request('POST','verifications',B,body={'user_id':A,'patient_name':'Forged creator'}).status_code,403)
     def test_02_all_staff_edit_branding(self):
         for user in (A,B):self.assertEqual(request('PATCH','practice_settings?id=eq.true',user,body={'practice_name':'Synthetic Test Clinic'}).status_code,200)
         self.assertEqual(request('PATCH','practice_settings?id=eq.true',body={'practice_name':'Intruder'}).status_code,401)
@@ -110,8 +112,10 @@ class Security(unittest.TestCase):
         self.assertEqual(request('PATCH',path,A,body={'revoked_at':None}).status_code,400)
     def test_13_no_anonymous_snapshot_writes(self):
         token,row=self.snapshot();self.assertEqual(request('PATCH',f"shared_report_snapshots?id=eq.{row['id']}",token=token,body={'html':'Forged'}).status_code,401)
-    def test_14_other_staff_cannot_create_snapshot(self):
-        r=request('POST','shared_report_snapshots',B,body={'user_id':B,'verification_id':VA,'report_type':'verification','token_hash':'c'*64,'html':'Other patient'});self.assertEqual(r.status_code,403)
+    def test_14_any_staff_can_share_but_not_as_someone_else(self):
+        r=request('POST','shared_report_snapshots',B,body={'user_id':A,'verification_id':VA,'report_type':'verification','token_hash':os.urandom(32).hex(),'html':'Forged creator'});self.assertEqual(r.status_code,403)
+        r=request('POST','shared_report_snapshots',B,body={'user_id':B,'verification_id':VA,'report_type':'verification','token_hash':os.urandom(32).hex(),'html':'Shared by a colleague'});self.assertEqual(r.status_code,201,r.text)
+        self.assertEqual(request('PATCH',f"shared_report_snapshots?id=eq.{r.json()[0]['id']}",A,body={'revoked_at':'2099-01-01'}).status_code,200)
     def test_15_estimate_must_match_verification(self):
         plan=request('POST','treatment_plans',A,body={'user_id':A,'verification_id':VA}).json()[0]
         token,row=self.snapshot(plan['id']);self.assertEqual(row['treatment_plan_id'],plan['id'])
@@ -137,5 +141,32 @@ class Security(unittest.TestCase):
             sql(f"SET ROLE authenticated; SET request.jwt.claims='{{\"sub\":\"{user}\"}}'; DELETE FROM storage.objects WHERE name='{name}'; INSERT INTO storage.objects(bucket_id,name) VALUES ('practice-logos','{name}');")
             count=sql(f"SET ROLE authenticated; SET request.jwt.claims='{{\"sub\":\"{user}\"}}'; SELECT count(*) FROM storage.objects WHERE name='{name}';")
             self.assertTrue(count.endswith('1'))
+    def test_20_any_staff_purges_signed_records_with_their_links(self):
+        verification=str(uuid.uuid4());token,row=self.signing(verification)
+        plan=request('POST','treatment_plans',A,body={'user_id':A,'verification_id':verification}).json()[0]
+        self.assertEqual(request('POST','shared_report_snapshots',A,body={'user_id':A,'verification_id':verification,'report_type':'verification','token_hash':os.urandom(32).hex(),'html':'Purge me'}).status_code,201)
+        self.assertEqual(request('PATCH',f"verification_signatures?id=eq.{row['id']}",token=token,body=self.submission(),representation=False).status_code,204)
+        found=request('GET','verification_signatures?select=verification_id&status=eq.signed&signed_at=lt.2099-01-01T00:00:00Z',B).json()
+        self.assertIn(verification,[x['verification_id'] for x in found])
+        r=request('DELETE',f'verifications?id=in.({verification})',B);self.assertEqual(r.status_code,200,r.text);self.assertEqual(len(r.json()),1)
+        for table,column in (('verification_signatures','verification_id'),('shared_report_snapshots','verification_id'),('treatment_plans','id')):
+            value=plan['id'] if table=='treatment_plans' else verification
+            self.assertEqual(sql(f"SELECT count(*) FROM public.{table} WHERE {column}='{value}'"),'0')
+    def test_21_anonymous_cannot_purge(self):
+        self.assertEqual(request('DELETE',f'verifications?id=eq.{VA}',token='a'*64).status_code,401)
+        self.assertEqual(sql(f"SELECT count(*) FROM public.verifications WHERE id='{VA}'"),'1')
+    def test_22_privacy_and_retention_settings(self):
+        self.assertEqual(request('PATCH','practice_settings?id=eq.true',A,body={'retention_days':45}).status_code,400)
+        r=request('PATCH','practice_settings?id=eq.true',B,body={'retention_days':60,'privacy_mode':True});self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual((r.json()[0]['retention_days'],r.json()[0]['privacy_mode']),(60,True))
+        self.assertTrue(request('GET','practice_settings?select=privacy_mode').json()[0]['privacy_mode'])
+        request('PATCH','practice_settings?id=eq.true',A,body={'retention_days':0,'privacy_mode':False})
+    def test_23_patients_can_load_logos_only(self):
+        sql("DELETE FROM storage.objects WHERE name IN ('public-logo.png','private.png'); INSERT INTO storage.objects(bucket_id,name) VALUES ('practice-logos','public-logo.png'),('other-bucket','private.png');")
+        names=sql("SET ROLE anon; SELECT string_agg(name,',') FROM storage.objects;").split('\n')[-1].split(',')
+        self.assertIn('public-logo.png',names);self.assertNotIn('private.png',names)
+        self.assertEqual(sql("SELECT count(*) FROM storage.objects WHERE name='private.png'"),'1')
+    def test_24_per_login_policies_are_gone(self):
+        self.assertEqual(sql("SELECT count(*) FROM pg_policies WHERE schemaname='public' AND policyname LIKE 'Own %' AND tablename<>'profiles'"),'0')
 
 if __name__=='__main__': unittest.main(verbosity=2)

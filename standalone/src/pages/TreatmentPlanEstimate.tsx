@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { getGfeDisclaimer } from '@/lib/practiceSettings';
+import { getGfeDisclaimer, getPatientLabels } from '@/lib/practiceSettings';
 import { ShareReportButton } from '@/components/ShareReportButton';
 import { useParams, Link } from 'react-router-dom';
 import { AppLayout } from '@/components/AppLayout';
@@ -149,7 +149,7 @@ const TreatmentPlanEstimate = () => {
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
           <div>
-            <p className="text-muted-foreground">Patient</p>
+            <p className="text-muted-foreground">{getPatientLabels(settings).short}</p>
             <p className="font-semibold">{verification.patientName}</p>
           </div>
           <div>

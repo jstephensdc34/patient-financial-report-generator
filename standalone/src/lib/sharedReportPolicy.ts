@@ -4,7 +4,6 @@ export const MAX_HTML_BYTES = 2_000_000;
 export function isReportAvailable(expiresAt: string, revokedAt: string | null, now = Date.now()): boolean {
   return !revokedAt && Date.parse(expiresAt) > now;
 }
-export const ownsReport = (owner: string | null, user: string) => owner === user;
 export const matchesPlan = (verification: string, planVerification: string) => verification === planVerification;
 export const TOKEN_PATTERN = /^[a-f0-9]{64}$/;
 export function randomToken(): string {

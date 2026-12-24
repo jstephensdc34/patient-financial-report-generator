@@ -22,6 +22,13 @@
       "when": 1797173305874,
       "tag": "0002_gfe_and_payment_options",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798120323061,
+      "tag": "0003_shared_records_privacy_retention",
+      "breakpoints": true
     }
   ]
 }

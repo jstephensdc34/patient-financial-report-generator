@@ -50,7 +50,7 @@ export default function Signup() {
 
     setLoading(true);
 
-    const { error } = await signUp(email, password, fullName);
+    const { data, error } = await signUp(email, password, fullName);
 
     if (error) {
       toast({
@@ -62,11 +62,18 @@ export default function Signup() {
       return;
     }
 
-    toast({
-      title: 'Account Created!',
-      description: 'You can now sign in with your credentials.',
-    });
+    // A session comes back when the clinic turned email confirmation off: go straight in.
+    if (data?.session) {
+      toast({ title: 'Account Created!', description: 'You are signed in.' });
+      navigate('/', { replace: true });
+      return;
+    }
 
+    toast({
+      title: 'Check your email',
+      description: 'Open the confirmation link we sent you, then sign in.',
+    });
+    setLoading(false);
     navigate('/login');
   };
 

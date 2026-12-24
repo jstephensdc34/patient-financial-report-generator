@@ -140,6 +140,8 @@ export type Database = {
       practice_settings: {
         Row: {
           default_gfe_disclaimer: string
+          privacy_mode: boolean
+          retention_days: number
           address: string
           contact_email: string
           email_signature: string
@@ -156,6 +158,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           default_gfe_disclaimer?: string
+          privacy_mode?: boolean
+          retention_days?: number
           address?: string
           contact_email?: string
           email_signature?: string
@@ -171,6 +175,8 @@ export type Database = {
         }
         Update: {
           default_gfe_disclaimer?: string
+          privacy_mode?: boolean
+          retention_days?: number
           address?: string
           contact_email?: string
           email_signature?: string

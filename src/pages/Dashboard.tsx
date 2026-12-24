@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppLayout } from '@/components/AppLayout';
 import { PageHeader } from '@/components/PageHeader';
@@ -19,6 +19,9 @@ import {
 import { useProcedures, useInsuranceCompanies, useVerifications, useDisclosures, useDeleteVerification } from '@/hooks/useDatabase';
 import { useSignedVerifications } from '@/hooks/useSignedVerifications';
 import { useToast } from '@/hooks/use-toast';
+import { usePracticeSettings } from '@/hooks/usePracticeSettings';
+import { usePurgeSignedRecords } from '@/hooks/useRetention';
+import { isAutoPurgeEnabled } from '@/lib/practiceSettings';
 import { 
   ClipboardList, 
   Building2, 
@@ -36,6 +39,19 @@ const Dashboard = () => {
   const { data: signedVerifications = [], isLoading: loadingSignedVerifications } = useSignedVerifications();
   const deleteVerification = useDeleteVerification();
   const { toast } = useToast();
+  const { settings, isSuccess: settingsLoaded } = usePracticeSettings();
+  const { mutateAsync: purgeSignedRecords } = usePurgeSignedRecords();
+  const autoPurgeStarted = useRef(false);
+  const retentionDays = settings.retention_days;
+
+  // Retention runs here, in the browser, each time a signed-in person opens the dashboard.
+  useEffect(() => {
+    if (!settingsLoaded || autoPurgeStarted.current || !isAutoPurgeEnabled(retentionDays)) return;
+    autoPurgeStarted.current = true;
+    purgeSignedRecords(retentionDays).then(removed => {
+      if (removed > 0) toast({ title: 'Older signed records purged', description: `${removed} signed record${removed === 1 ? '' : 's'} older than ${retentionDays} days ${removed === 1 ? 'was' : 'were'} removed.` });
+    }).catch(() => { autoPurgeStarted.current = false; });
+  }, [settingsLoaded, retentionDays, purgeSignedRecords, toast]);
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [verificationToDelete, setVerificationToDelete] = useState<{ id: string; name: string } | null>(null);

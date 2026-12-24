@@ -62,11 +62,18 @@ export default function Signup() {
       return;
     }
 
-    toast({
-      title: 'Account Created!',
-      description: data.session ? 'You can now sign in.' : 'Check your email to confirm your account before signing in.',
-    });
+    // A session comes back when the clinic turned email confirmation off: go straight in.
+    if (data?.session) {
+      toast({ title: 'Account Created!', description: 'You are signed in.' });
+      navigate('/', { replace: true });
+      return;
+    }
 
+    toast({
+      title: 'Check your email',
+      description: 'Open the confirmation link we sent you, then sign in.',
+    });
+    setLoading(false);
     navigate('/login');
   };
 

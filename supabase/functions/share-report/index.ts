@@ -1,7 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
-import { SHARE_LIFETIME_DAYS, MAX_HTML_BYTES, isReportAvailable, ownsReport, matchesPlan } from './policy.ts';
+import { SHARE_LIFETIME_DAYS, MAX_HTML_BYTES, isReportAvailable, matchesPlan } from './policy.ts';
 
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('read'), token: z.string().regex(/^[a-f0-9]{64}$/) }),
@@ -39,13 +39,13 @@ Deno.serve(async req => {
     const userId = auth?.claims?.sub;
     if (authError || !userId) return respond({ error: 'Please sign in' }, 401);
     const { data: verification, error: verificationError } = await userClient.from('verifications').select('id, user_id').eq('id', input.verificationId).maybeSingle();
-    if (verificationError || !verification || !ownsReport(verification.user_id, userId)) return respond({ error: 'Report not found or access denied' }, 404);
+    if (verificationError || !verification) return respond({ error: 'Report not found or access denied' }, 404);
     if (input.planId) {
       const { data: plan, error } = await userClient.from('treatment_plans').select('verification_id').eq('id', input.planId).maybeSingle();
       if (error || !plan || !matchesPlan(input.verificationId, plan.verification_id)) return respond({ error: 'Estimate not found or access denied' }, 404);
     }
     if (input.action === 'revoke') {
-      let query = admin.from('shared_report_snapshots').update({ revoked_at: new Date().toISOString() }).eq('user_id', userId).eq('verification_id', input.verificationId).is('revoked_at', null);
+      let query = admin.from('shared_report_snapshots').update({ revoked_at: new Date().toISOString() }).eq('verification_id', input.verificationId).is('revoked_at', null);
       query = input.planId ? query.eq('treatment_plan_id', input.planId) : query.is('treatment_plan_id', null);
       const { error } = await query;
       if (error) throw error;

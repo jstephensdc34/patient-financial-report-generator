@@ -12,6 +12,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInsuranceCompanies, useDisclosures, useAddVerification } from '@/hooks/useDatabase';
 import { useToast } from '@/hooks/use-toast';
+import { usePracticeSettings } from '@/hooks/usePracticeSettings';
+import { getPatientLabels } from '@/lib/practiceSettings';
 import type { VerificationForm as VerificationFormType, AcupunctureBenefits, CoveredServices } from '@/types';
 import { User, Calendar, DollarSign, Shield, FileText, AlertCircle, Sparkles, Calculator } from 'lucide-react';
 import { CoveredServicesSection } from '@/components/CoveredServicesSection';
@@ -19,6 +21,8 @@ import { CoveredServicesSection } from '@/components/CoveredServicesSection';
 const VerificationFormPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { settings: practiceSettings } = usePracticeSettings();
+  const patientLabels = getPatientLabels(practiceSettings);
   const { data: insuranceCompanies = [], isLoading: loadingInsurance } = useInsuranceCompanies();
   const { data: disclosures = [], isLoading: loadingDisclosures } = useDisclosures();
   const addVerification = useAddVerification();
@@ -73,7 +77,7 @@ const VerificationFormPage = () => {
     if (!form.patientName || !form.insuranceCompanyId) {
       toast({
         title: 'Missing Information',
-        description: 'Please fill in patient name and select an insurance company.',
+        description: `Please fill in ${patientLabels.missing} and select an insurance company.`,
         variant: 'destructive',
       });
       return;
@@ -181,13 +185,15 @@ const VerificationFormPage = () => {
           </CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
-              <Label htmlFor="patientName">Patient Name</Label>
+              <Label htmlFor="patientName">{patientLabels.field}</Label>
               <Input
                 id="patientName"
                 value={form.patientName}
                 onChange={(e) => setForm({ ...form, patientName: e.target.value })}
-                placeholder="Enter patient name"
+                placeholder={patientLabels.placeholder}
+                aria-describedby={patientLabels.helper ? 'patientNameHelp' : undefined}
               />
+              {patientLabels.helper && <p id="patientNameHelp" className="text-xs text-muted-foreground">{patientLabels.helper}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="date">Date</Label>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Save, Upload, Loader2, RotateCcw } from 'lucide-react';
+import { Save, Upload, Loader2, RotateCcw, Trash2 } from 'lucide-react';
 import { AppLayout } from '@/components/AppLayout';
 import { PageHeader } from '@/components/PageHeader';
 import { PracticeBrand } from '@/components/PracticeBrand';
@@ -8,8 +8,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { usePurgeSignedRecords } from '@/hooks/useRetention';
 import { usePracticeSettings, usePracticeAdmin, useSavePracticeSettings } from '@/hooks/usePracticeSettings';
-import { DEFAULT_PRACTICE_SETTINGS, STANDARD_GFE_DISCLAIMER, validatePracticeSettings, type PracticeSettings } from '@/lib/practiceSettings';
+import { DEFAULT_PRACTICE_SETTINGS, RETENTION_OPTIONS, STANDARD_GFE_DISCLAIMER, isAutoPurgeEnabled, validatePracticeSettings, type PracticeSettings } from '@/lib/practiceSettings';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
@@ -21,8 +24,17 @@ export default function PracticeSettingsPage() {
   const [form, setForm] = useState<PracticeSettings>(DEFAULT_PRACTICE_SETTINGS);
   const [uploading, setUploading] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [purgeOpen, setPurgeOpen] = useState(false);
+  const purge = usePurgeSignedRecords();
+  const runPurge = async () => {
+    setPurgeOpen(false);
+    try {
+      const removed = await purge.mutateAsync(form.retention_days);
+      toast(removed > 0 ? { title: 'Signed records purged', description: `${removed} signed record${removed === 1 ? '' : 's'} removed.` } : { title: 'Nothing to purge', description: 'No signed records are old enough to remove.' });
+    } catch (error) { toast({ title: 'Purge failed', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' }); }
+  };
   useEffect(() => { if (!dirty) setForm(settings); }, [settings, dirty]);
-  const update = (key: keyof PracticeSettings, value: string | boolean) => { setDirty(true); setForm(previous => ({ ...previous, [key]: value })); };
+  const update = (key: keyof PracticeSettings, value: string | boolean | number) => { setDirty(true); setForm(previous => ({ ...previous, [key]: value })); };
   const upload = async (file?: File) => {
     if (!file) return;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
@@ -76,9 +88,28 @@ export default function PracticeSettingsPage() {
             <Textarea id="default_gfe_disclaimer" aria-label="Default Good Faith Estimate disclaimer" value={form.default_gfe_disclaimer} placeholder={STANDARD_GFE_DISCLAIMER} onChange={e => update('default_gfe_disclaimer', e.target.value)} className="min-h-[160px]" />
             <Button type="button" variant="outline" size="sm" onClick={() => update('default_gfe_disclaimer', STANDARD_GFE_DISCLAIMER)} className="gap-2"><RotateCcw className="w-4 h-4" />Reset to Standard Wording</Button>
           </section>
+          <section className="space-y-4"><h2 className="font-display text-lg font-semibold border-b border-border pb-3">Privacy &amp; Data Retention</h2>
+            <div className="flex items-center gap-3"><Switch id="privacy_mode" checked={form.privacy_mode} onCheckedChange={value => update('privacy_mode', value)} /><Label htmlFor="privacy_mode">De-Identified / Privacy Mode</Label></div>
+            <p className="text-sm text-muted-foreground">When on, "Patient Name" becomes "Patient ID / Initials" on intake, estimates, printed reports, the signing page and shared report links. Records you already saved keep whatever was typed in.</p>
+            <div className="space-y-2 max-w-xs"><Label htmlFor="retention_days">Data Retention / Auto-Purge</Label>
+              <Select value={String(form.retention_days)} onValueChange={value => update('retention_days', Number(value))}><SelectTrigger id="retention_days"><SelectValue /></SelectTrigger><SelectContent>{RETENTION_OPTIONS.map(option => <SelectItem key={option.value} value={String(option.value)}>{option.label}</SelectItem>)}</SelectContent></Select>
+            </div>
+            <p className="text-sm text-muted-foreground">Signed records older than this are deleted for the whole clinic the next time anyone opens the dashboard, counted from the signing date. Unsigned records are never removed automatically. Save PDFs to your EHR first.</p>
+            <Button type="button" variant="outline" size="sm" disabled={purge.isPending} onClick={() => setPurgeOpen(true)} className="gap-2 text-destructive hover:text-destructive">{purge.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}Purge Older Signed Records Now</Button>
+          </section>
         </div>
         <aside className="lg:border-l border-border lg:pl-6 space-y-4"><h2 className="text-sm font-semibold text-muted-foreground">Live Preview</h2><div className="border border-border rounded-lg p-5 bg-card"><PracticeBrand settings={form} contact /></div></aside>
       </div>
     </form>
+    <AlertDialog open={purgeOpen} onOpenChange={setPurgeOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader><AlertDialogTitle>Purge signed records?</AlertDialogTitle>
+          <AlertDialogDescription>{isAutoPurgeEnabled(form.retention_days)
+            ? `This permanently deletes every signed record that was signed more than ${form.retention_days} days ago, for the whole clinic.`
+            : 'Retention is set to Manual Only, so this permanently deletes every signed record for the whole clinic.'} Their estimates, signatures and shared links are deleted too. Unsigned records are kept. This cannot be undone.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => void runPurge()} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Purge Records</AlertDialogAction></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </AppLayout>;
 }

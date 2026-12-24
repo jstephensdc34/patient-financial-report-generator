@@ -1,5 +1,5 @@
 import { usePracticeSettings } from '@/hooks/usePracticeSettings';
-import { getEmailSignOff } from '@/lib/practiceSettings';
+import { getEmailSignOff, getPatientLabels } from '@/lib/practiceSettings';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,11 +40,12 @@ export const CopyEmailDialog = ({
   const { toast } = useToast();
   const [copiedField, setCopiedField] = useState<'subject' | 'body' | null>(null);
 
-  const emailBody = `Dear ${patientName},
+  const patientLabels = getPatientLabels(settings);
+  const emailBody = `${patientLabels.privacy ? 'Hello' : `Dear ${patientName}`},
 
 Your insurance benefits verification is ready for your review and electronic signature.
 
-Patient: ${patientName}
+${patientLabels.short}: ${patientName}
 Insurance: ${insuranceCompany}
 Date: ${verificationDate}
 

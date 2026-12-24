@@ -105,6 +105,12 @@ ALTER TABLE public.treatment_plans ADD COLUMN IF NOT EXISTS pay_in_full_discount
 ALTER TABLE public.treatment_plans ADD COLUMN IF NOT EXISTS installment_count integer NOT NULL DEFAULT 3 CHECK (installment_count >= 1 AND installment_count <= 24);
 ALTER TABLE public.practice_settings ADD COLUMN IF NOT EXISTS default_gfe_disclaimer text NOT NULL DEFAULT '';
 
+-- Upgrade-safe columns for Privacy Mode and data retention (0 = manual only).
+ALTER TABLE public.practice_settings ADD COLUMN IF NOT EXISTS privacy_mode boolean NOT NULL DEFAULT false;
+ALTER TABLE public.practice_settings ADD COLUMN IF NOT EXISTS retention_days integer NOT NULL DEFAULT 0;
+ALTER TABLE public.practice_settings DROP CONSTRAINT IF EXISTS practice_settings_retention_days_check;
+ALTER TABLE public.practice_settings ADD CONSTRAINT practice_settings_retention_days_check CHECK (retention_days IN (0,7,30,60,90));
+
 -- Explicit Data API grants, followed by RLS and policies below.
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 GRANT USAGE ON SCHEMA extensions TO anon, authenticated, service_role;
@@ -249,48 +255,49 @@ DROP POLICY IF EXISTS "Own profile INSERT" ON public.profiles;
 CREATE POLICY "Own profile INSERT" ON public.profiles FOR INSERT TO authenticated WITH CHECK (id=(select auth.uid()));
 DROP POLICY IF EXISTS "Own profile UPDATE" ON public.profiles;
 CREATE POLICY "Own profile UPDATE" ON public.profiles FOR UPDATE TO authenticated USING (id=(select auth.uid())) WITH CHECK (id=(select auth.uid()));
-DROP POLICY IF EXISTS "Own verification SELECT" ON public.verifications;
-CREATE POLICY "Own verification SELECT" ON public.verifications FOR SELECT TO authenticated USING (user_id=(select auth.uid()));
-DROP POLICY IF EXISTS "Own verification INSERT" ON public.verifications;
-CREATE POLICY "Own verification INSERT" ON public.verifications FOR INSERT TO authenticated WITH CHECK (user_id=(select auth.uid()));
-DROP POLICY IF EXISTS "Own verification UPDATE" ON public.verifications;
-CREATE POLICY "Own verification UPDATE" ON public.verifications FOR UPDATE TO authenticated USING (user_id=(select auth.uid())) WITH CHECK (user_id=(select auth.uid()));
-DROP POLICY IF EXISTS "Own verification DELETE" ON public.verifications;
-CREATE POLICY "Own verification DELETE" ON public.verifications FOR DELETE TO authenticated USING (user_id=(select auth.uid()));
-DROP POLICY IF EXISTS "Own plan SELECT" ON public.treatment_plans;
-CREATE POLICY "Own plan SELECT" ON public.treatment_plans FOR SELECT TO authenticated USING (user_id=(select auth.uid()) AND verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own plan item SELECT" ON public.treatment_plan_procedures;
-CREATE POLICY "Own plan item SELECT" ON public.treatment_plan_procedures FOR SELECT TO authenticated USING (treatment_plan_id IN (SELECT id FROM public.treatment_plans WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own plan INSERT" ON public.treatment_plans;
-CREATE POLICY "Own plan INSERT" ON public.treatment_plans FOR INSERT TO authenticated WITH CHECK (user_id=(select auth.uid()) AND verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own plan item INSERT" ON public.treatment_plan_procedures;
-CREATE POLICY "Own plan item INSERT" ON public.treatment_plan_procedures FOR INSERT TO authenticated WITH CHECK (treatment_plan_id IN (SELECT id FROM public.treatment_plans WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own plan UPDATE" ON public.treatment_plans;
-CREATE POLICY "Own plan UPDATE" ON public.treatment_plans FOR UPDATE TO authenticated USING (user_id=(select auth.uid()) AND verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid()))) WITH CHECK (user_id=(select auth.uid()) AND verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own plan item UPDATE" ON public.treatment_plan_procedures;
-CREATE POLICY "Own plan item UPDATE" ON public.treatment_plan_procedures FOR UPDATE TO authenticated USING (treatment_plan_id IN (SELECT id FROM public.treatment_plans WHERE user_id=(select auth.uid()))) WITH CHECK (treatment_plan_id IN (SELECT id FROM public.treatment_plans WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own plan DELETE" ON public.treatment_plans;
-CREATE POLICY "Own plan DELETE" ON public.treatment_plans FOR DELETE TO authenticated USING (user_id=(select auth.uid()) AND verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own plan item DELETE" ON public.treatment_plan_procedures;
-CREATE POLICY "Own plan item DELETE" ON public.treatment_plan_procedures FOR DELETE TO authenticated USING (treatment_plan_id IN (SELECT id FROM public.treatment_plans WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own signing record SELECT" ON public.verification_signatures;
-CREATE POLICY "Own signing record SELECT" ON public.verification_signatures FOR SELECT TO authenticated USING (verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own signing record INSERT" ON public.verification_signatures;
-CREATE POLICY "Own signing record INSERT" ON public.verification_signatures FOR INSERT TO authenticated WITH CHECK (verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own signing record UPDATE" ON public.verification_signatures;
-CREATE POLICY "Own signing record UPDATE" ON public.verification_signatures FOR UPDATE TO authenticated USING (verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid()))) WITH CHECK (verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())));
+-- Patient records are shared across the clinic: every signed-in staff member can view, edit and delete
+-- all of them (new rows still record who created them). Earlier per-login policies are removed on upgrade.
+DO $$ DECLARE r record; BEGIN
+ FOR r IN SELECT policyname, tablename FROM pg_policies WHERE schemaname='public' AND policyname LIKE 'Own %'
+  AND tablename IN ('verifications','treatment_plans','treatment_plan_procedures','verification_signatures','shared_report_snapshots')
+ LOOP EXECUTE format('DROP POLICY %I ON public.%I', r.policyname, r.tablename); END LOOP;
+END $$;
+DROP POLICY IF EXISTS "Staff verification SELECT" ON public.verifications;
+CREATE POLICY "Staff verification SELECT" ON public.verifications FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "Staff verification INSERT" ON public.verifications;
+CREATE POLICY "Staff verification INSERT" ON public.verifications FOR INSERT TO authenticated WITH CHECK (user_id=(select auth.uid()));
+DROP POLICY IF EXISTS "Staff verification UPDATE" ON public.verifications;
+CREATE POLICY "Staff verification UPDATE" ON public.verifications FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Staff verification DELETE" ON public.verifications;
+CREATE POLICY "Staff verification DELETE" ON public.verifications FOR DELETE TO authenticated USING (true);
+DROP POLICY IF EXISTS "Staff plan SELECT" ON public.treatment_plans;
+CREATE POLICY "Staff plan SELECT" ON public.treatment_plans FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "Staff plan INSERT" ON public.treatment_plans;
+CREATE POLICY "Staff plan INSERT" ON public.treatment_plans FOR INSERT TO authenticated WITH CHECK (user_id=(select auth.uid()));
+DROP POLICY IF EXISTS "Staff plan UPDATE" ON public.treatment_plans;
+CREATE POLICY "Staff plan UPDATE" ON public.treatment_plans FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Staff plan DELETE" ON public.treatment_plans;
+CREATE POLICY "Staff plan DELETE" ON public.treatment_plans FOR DELETE TO authenticated USING (true);
+DROP POLICY IF EXISTS "Staff plan items" ON public.treatment_plan_procedures;
+CREATE POLICY "Staff plan items" ON public.treatment_plan_procedures FOR ALL TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Staff signing record SELECT" ON public.verification_signatures;
+CREATE POLICY "Staff signing record SELECT" ON public.verification_signatures FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "Staff signing record INSERT" ON public.verification_signatures;
+CREATE POLICY "Staff signing record INSERT" ON public.verification_signatures FOR INSERT TO authenticated WITH CHECK (true);
+DROP POLICY IF EXISTS "Staff signing record UPDATE" ON public.verification_signatures;
+CREATE POLICY "Staff signing record UPDATE" ON public.verification_signatures FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Staff snapshot SELECT" ON public.shared_report_snapshots;
+CREATE POLICY "Staff snapshot SELECT" ON public.shared_report_snapshots FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS "Staff snapshot INSERT" ON public.shared_report_snapshots;
+CREATE POLICY "Staff snapshot INSERT" ON public.shared_report_snapshots FOR INSERT TO authenticated WITH CHECK (user_id=(select auth.uid()) AND ((treatment_plan_id IS NULL AND report_type='verification') OR (report_type='estimate' AND treatment_plan_id IN (SELECT id FROM public.treatment_plans WHERE verification_id=shared_report_snapshots.verification_id))));
+DROP POLICY IF EXISTS "Staff snapshot UPDATE" ON public.shared_report_snapshots;
+CREATE POLICY "Staff snapshot UPDATE" ON public.shared_report_snapshots FOR UPDATE TO authenticated USING (true) WITH CHECK (((treatment_plan_id IS NULL AND report_type='verification') OR (report_type='estimate' AND treatment_plan_id IN (SELECT id FROM public.treatment_plans WHERE verification_id=shared_report_snapshots.verification_id))));
+DROP POLICY IF EXISTS "Staff snapshot DELETE" ON public.shared_report_snapshots;
+CREATE POLICY "Staff snapshot DELETE" ON public.shared_report_snapshots FOR DELETE TO authenticated USING (true);
 DROP POLICY IF EXISTS "Read exact signing token" ON public.verification_signatures;
 CREATE POLICY "Read exact signing token" ON public.verification_signatures FOR SELECT TO anon USING (token_hash=(select public.patient_token_hash()) AND token_expires_at>now());
 DROP POLICY IF EXISTS "Sign exact token once" ON public.verification_signatures;
 CREATE POLICY "Sign exact token once" ON public.verification_signatures FOR UPDATE TO anon USING (token_hash=(select public.patient_token_hash()) AND token_expires_at>now() AND status='pending') WITH CHECK (token_hash=(select public.patient_token_hash()) AND token_expires_at>now() AND status='signed');
-DROP POLICY IF EXISTS "Own snapshot SELECT" ON public.shared_report_snapshots;
-CREATE POLICY "Own snapshot SELECT" ON public.shared_report_snapshots FOR SELECT TO authenticated USING (user_id=(select auth.uid()) AND verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())));
-DROP POLICY IF EXISTS "Own snapshot INSERT" ON public.shared_report_snapshots;
-CREATE POLICY "Own snapshot INSERT" ON public.shared_report_snapshots FOR INSERT TO authenticated WITH CHECK (user_id=(select auth.uid()) AND verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())) AND ((treatment_plan_id IS NULL AND report_type='verification') OR (report_type='estimate' AND treatment_plan_id IN (SELECT id FROM public.treatment_plans WHERE user_id=(select auth.uid()) AND verification_id=shared_report_snapshots.verification_id))));
-DROP POLICY IF EXISTS "Own snapshot UPDATE" ON public.shared_report_snapshots;
-CREATE POLICY "Own snapshot UPDATE" ON public.shared_report_snapshots FOR UPDATE TO authenticated USING (user_id=(select auth.uid()) AND verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid()))) WITH CHECK (user_id=(select auth.uid()) AND verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())) AND ((treatment_plan_id IS NULL AND report_type='verification') OR (report_type='estimate' AND treatment_plan_id IN (SELECT id FROM public.treatment_plans WHERE user_id=(select auth.uid()) AND verification_id=shared_report_snapshots.verification_id))));
-DROP POLICY IF EXISTS "Own snapshot DELETE" ON public.shared_report_snapshots;
-CREATE POLICY "Own snapshot DELETE" ON public.shared_report_snapshots FOR DELETE TO authenticated USING (user_id=(select auth.uid()) AND verification_id IN (SELECT id FROM public.verifications WHERE user_id=(select auth.uid())));
 DROP POLICY IF EXISTS "Read exact snapshot token" ON public.shared_report_snapshots;
 CREATE POLICY "Read exact snapshot token" ON public.shared_report_snapshots FOR SELECT TO anon USING (token_hash=(select public.patient_token_hash()) AND expires_at>now() AND revoked_at IS NULL);
 CREATE INDEX IF NOT EXISTS fee_schedules_procedure_id_idx ON public.fee_schedules(procedure_id);
@@ -310,6 +317,9 @@ INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
  VALUES ('practice-logos','practice-logos',true,5242880,ARRAY['image/png','image/jpeg','image/webp']) ON CONFLICT (id) DO NOTHING;
 DROP POLICY IF EXISTS "Staff practice logos SELECT" ON storage.objects;
 CREATE POLICY "Staff practice logos SELECT" ON storage.objects FOR SELECT TO authenticated USING (bucket_id='practice-logos');
+-- Patients are not signed in: logos must load on signing pages and shared report links.
+DROP POLICY IF EXISTS "Public practice logos SELECT" ON storage.objects;
+CREATE POLICY "Public practice logos SELECT" ON storage.objects FOR SELECT TO anon USING (bucket_id='practice-logos');
 DROP POLICY IF EXISTS "Staff practice logos INSERT" ON storage.objects;
 CREATE POLICY "Staff practice logos INSERT" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id='practice-logos');
 DROP POLICY IF EXISTS "Staff practice logos UPDATE" ON storage.objects;

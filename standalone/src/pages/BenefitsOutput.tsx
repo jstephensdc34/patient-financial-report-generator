@@ -1,6 +1,6 @@
 import { PracticeBrand } from '@/components/PracticeBrand';
 import { usePracticeSettings } from '@/hooks/usePracticeSettings';
-import { getPublicAppOrigin } from '@/lib/practiceSettings';
+import { getPublicAppOrigin, getPatientLabels } from '@/lib/practiceSettings';
 import { useState, useRef } from 'react';
 import { ShareReportButton } from '@/components/ShareReportButton';
 import { useParams, Link } from 'react-router-dom';
@@ -222,7 +222,7 @@ const BenefitsOutput = () => {
         {/* Header - Compact: patient/insurance left, title/logo right */}
         <div className="flex items-start justify-between gap-4 mb-3 pb-2 border-b border-border">
           <div className="text-sm space-y-0.5">
-            <p><span className="text-muted-foreground">Patient:</span> <strong>{verification.patientName}</strong></p>
+            <p><span className="text-muted-foreground">{getPatientLabels(settings).short}:</span> <strong>{verification.patientName}</strong></p>
             <p><span className="text-muted-foreground">Date:</span> <strong>{verification.date}</strong></p>
             <p><span className="text-muted-foreground">Insurance:</span> <strong>{insurance?.name || 'NA'}</strong></p>
           </div>

@@ -16,8 +16,17 @@ A white-label clinic application for insurance benefits verification, patient fi
    ```
 
    These browser configuration values are public by design; database access rules protect patient records. Never enter a service-role key. No real `.env` file is included in this template. Redeploy after changing these values.
-6. Open your deployed application, select **Sign up**, and confirm your email if required. Any signed-in staff member can manage clinic settings, procedures, insurers, fees and disclosures. Each staff member's patient records remain private to that account.
+6. Open your deployed application, select **Sign up**, and confirm your email if required. Any signed-in staff member can manage clinic settings, procedures, insurers, fees and disclosures. Patient records are shared across the clinic: **every signed-in account sees, edits and deletes every patient record**, so all staff work from the same list. For that reason, once each staff member has created an account, open your database project's **Authentication → Sign In / Providers** settings and turn off **Allow new users to sign up**; otherwise anyone who finds your application address could create an account and read patient records. To skip the confirmation email for staff, turn off **Confirm email** in the same place — new accounts then go straight to the dashboard.
 7. Open **Admin → Practice Settings**, enter your clinic name/contact information, upload a PNG/JPG/WebP logo (up to 5 MB), set your email sign-off, and optionally set your public application URL. Add your procedures, insurance fees and clinic-approved disclosures.
+
+## Privacy Mode and data retention
+
+Both are in **Admin → Practice Settings → Privacy & Data Retention**.
+
+- **De-Identified / Privacy Mode** (off by default) relabels "Patient Name" as "Patient ID / Initials" on intake, estimates, printed reports, signing pages and shared report links, so staff can enter an EHR ID or initials instead of a full name. It changes labels only; it does not alter what was already typed into existing records. Patient email is optional.
+- **Data Retention / Auto-Purge** offers Manual Only (Off), 7, 30, 60 or 90 days. When a window is set, signed records older than it (counted from the signing date) are deleted for the whole clinic the next time any signed-in person opens the dashboard, together with their estimates, signatures and shared links. Unsigned records are never removed automatically. There is no background job: nothing is purged while nobody opens the dashboard.
+- **Purge Older Signed Records Now** runs the same clean-up on demand after a confirmation. With retention set to Manual Only it removes every signed record.
+- Purged records cannot be recovered. Save the PDFs to your EHR first.
 
 ## Deploy button
 

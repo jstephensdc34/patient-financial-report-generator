@@ -3,8 +3,9 @@
 ## Verified locally
 - [x] Independent source with only buyer URL/anon-key configuration and no Edge Functions or platform packages.
 - [x] Complete installer runs on an empty PostgreSQL fixture and reruns without erasing settings/patient rows.
-- [x] 19 database/API security tests pass, including exact-token checks with query filters omitted, expiry, revocation, ownership, initials, immutable evidence and concurrent signing.
-- [x] 24 calculator/settings/token regression tests pass.
+- [x] 24 database/API security tests pass, including exact-token checks with query filters omitted, expiry, revocation, clinic-wide staff access with no anonymous access, retention purge cascades, public logo reads, initials, immutable evidence and concurrent signing.
+- [x] Upgrading a database installed with the previous setup.sql removes the per-login record rules and adds the Privacy Mode and retention settings.
+- [x] 30 calculator/settings/token regression tests pass.
 - [x] Signed-in browser workflow saves clinic settings, creates a verification, copies an email and signing link, and reads back an anonymous patient's saved signature.
 - [x] Verification and estimate snapshots render anonymously; revoked links stop displaying the report.
 - [x] Phone and desktop settings/report layouts checked; snapshot direct-link reload checked.
@@ -15,6 +16,7 @@
 - [x] Add the one-click clone button for https://github.com/jstephensdc34/patient-financial-report-generator, requesting only VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.
 - [ ] Put this folder's contents at the root of the buyer-facing repository and confirm the repository is publicly accessible for cloning.
 - [ ] Run setup.sql in a new buyer-owned hosted project. Local tests use minimal auth/storage compatibility schemas; they are not proof of native hosted-service configuration.
+- [ ] In the hosted project, turn off new sign-ups after staff accounts exist, because every account can read all patient records.
 - [ ] Confirm native signup/email confirmation/login and upload/read/update/delete of a real clinic logo through storage.
 - [ ] Deploy on Vercel and verify HTTPS origins, SPA rewrites, anonymous token headers and direct links on refresh.
 - [ ] Review hosting agreements and privacy/compliance requirements before any real patient information is entered.

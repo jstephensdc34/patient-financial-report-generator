@@ -1,6 +1,7 @@
 import { PracticeBrand } from '@/components/PracticeBrand';
 import { usePracticeSettings } from '@/hooks/usePracticeSettings';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,8 +23,16 @@ import {
 import { useTreatmentPlan, useUpdatePlanEstimateOptions } from '@/hooks/useTreatmentPlans';
 import { calculateEstimate, calculatePaymentOptions, formatCurrency, getRemainingDeductibleAmount, type PlanItem } from '@/lib/estimateCalculator';
 
-const TreatmentPlanEstimate = () => {
-  const { id, planId } = useParams<{ id: string; planId: string }>();
+const EmbeddedLayout = ({ children }: { children: ReactNode }) => <>{children}</>;
+
+interface TreatmentPlanEstimateProps {
+  embedded?: boolean;
+  planId?: string;
+}
+
+const TreatmentPlanEstimate = ({ embedded = false, planId: planIdProp }: TreatmentPlanEstimateProps) => {
+  const { id, planId: routePlanId } = useParams<{ id: string; planId: string }>();
+  const planId = planIdProp || routePlanId;
   const { isLoading: brandingLoading, settings } = usePracticeSettings();
   const reportRef = useRef<HTMLDivElement>(null);
 
@@ -33,6 +42,7 @@ const TreatmentPlanEstimate = () => {
   const { data: feeSchedules = [], isLoading: feesLoading } = useFeeSchedules();
   const { data: plan, isLoading: pLoading } = useTreatmentPlan(planId || '');
   const updateOptions = useUpdatePlanEstimateOptions(planId || '');
+  const Layout = embedded ? EmbeddedLayout : AppLayout;
   const isGfe = !!plan?.is_good_faith_estimate;
   const showPayment = !!plan?.include_payment_options;
   const [discountInput, setDiscountInput] = useState('10');
@@ -60,20 +70,20 @@ const TreatmentPlanEstimate = () => {
 
   if (vLoading || pLoading) {
     return (
-      <AppLayout>
+      <Layout>
         <Skeleton className="h-[600px] w-full" />
-      </AppLayout>
+      </Layout>
     );
   }
 
   if (!verification || !plan) {
     return (
-      <AppLayout>
+      <Layout>
         <div className="text-center py-12">
           <p className="text-muted-foreground mb-4">Plan not found</p>
           <Link to={`/verification/${id}/output`}><Button>Back</Button></Link>
         </div>
-      </AppLayout>
+      </Layout>
     );
   }
 
@@ -100,8 +110,9 @@ const TreatmentPlanEstimate = () => {
   );
 
   return (
-    <AppLayout>
-      <div className="no-print">
+    <Layout>
+      {!embedded && (
+        <div className="no-print">
         <PageHeader title="Treatment Plan Estimate" className="flex-wrap gap-3 [&>div:last-child]:flex-wrap">
           <Link to={`/verification/${id}/treatment-plan`}>
             <Button variant="outline" className="gap-2">
@@ -113,6 +124,12 @@ const TreatmentPlanEstimate = () => {
             <Printer className="w-4 h-4" />
             Print Estimate
           </Button>
+          <Link to={`/verification/${id}/treatment-plan/estimate/${plan.id}/print`}>
+            <Button variant="outline" className="gap-2">
+              <Printer className="w-4 h-4" />
+              Print with Verification
+            </Button>
+          </Link>
           <ShareReportButton verificationId={verification.id} planId={plan.id} reportRef={reportRef} disabled={brandingLoading || insuranceLoading || proceduresLoading || feesLoading} />
         </PageHeader>
         <div className="max-w-4xl mx-auto mb-4 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-lg border border-border bg-muted/40 p-4">
@@ -137,7 +154,8 @@ const TreatmentPlanEstimate = () => {
             </div>
           )}
         </div>
-      </div>
+        </div>
+      )}
 
       <div ref={reportRef} className="bg-card rounded-xl border border-border p-4 sm:p-8 max-w-4xl mx-auto shadow-card print:shadow-none print:border-none print:p-0 space-y-6">
         <div className="border-b border-border pb-4">
@@ -294,7 +312,7 @@ const TreatmentPlanEstimate = () => {
         </section>
         )}
       </div>
-    </AppLayout>
+    </Layout>
   );
 };
 

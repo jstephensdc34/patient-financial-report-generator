@@ -2,6 +2,7 @@ import { PracticeBrand } from '@/components/PracticeBrand';
 import { usePracticeSettings } from '@/hooks/usePracticeSettings';
 import { getPublicAppOrigin, getPatientLabels } from '@/lib/practiceSettings';
 import { useState, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { ShareReportButton } from '@/components/ShareReportButton';
 import { useParams, Link } from 'react-router-dom';
 import { AppLayout } from '@/components/AppLayout';
@@ -19,7 +20,13 @@ import { useToast } from '@/hooks/use-toast';
 import { copyText } from '@/lib/clipboard';
 
 
-const BenefitsOutput = () => {
+const EmbeddedLayout = ({ children }: { children: ReactNode }) => <>{children}</>;
+
+interface BenefitsOutputProps {
+  embedded?: boolean;
+}
+
+const BenefitsOutput = ({ embedded = false }: BenefitsOutputProps) => {
   const { settings, isLoading: brandingLoading } = usePracticeSettings();
   const publicAppOrigin = getPublicAppOrigin(settings.public_app_url, window.location.origin);
   const { id } = useParams<{ id: string }>();
@@ -32,30 +39,31 @@ const BenefitsOutput = () => {
   const [creatingLink, setCreatingLink] = useState(false);
   const [signingUrl, setSigningUrl] = useState('');
   const { toast } = useToast();
+  const Layout = embedded ? EmbeddedLayout : AppLayout;
 
   const insurance = insuranceCompanies.find((c) => c.id === verification?.insuranceCompanyId);
 
   if (loadingVerification) {
     return (
-      <AppLayout>
+      <Layout>
         <div className="max-w-4xl mx-auto space-y-6">
           <Skeleton className="h-12 w-64" />
           <Skeleton className="h-[600px] w-full" />
         </div>
-      </AppLayout>
+      </Layout>
     );
   }
 
   if (!verification) {
     return (
-      <AppLayout>
+      <Layout>
         <div className="text-center py-12">
           <p className="text-muted-foreground mb-4">Verification not found</p>
           <Link to="/">
             <Button>Return to Dashboard</Button>
           </Link>
         </div>
-      </AppLayout>
+      </Layout>
     );
   }
 
@@ -147,8 +155,9 @@ const BenefitsOutput = () => {
   if (verification.copay > 0) applicableTerms.push('Copay');
 
   return (
-    <AppLayout>
-      <div className="no-print">
+    <Layout>
+      {!embedded && (
+        <div className="no-print">
         <PageHeader title="Benefits Verification Form" className="flex-wrap gap-3 [&>div:last-child]:flex-wrap">
           <Link to={`/verification/${id}/edit`}>
             <Button variant="outline" className="gap-2">
@@ -212,7 +221,8 @@ const BenefitsOutput = () => {
             signingUrl={signingUrl}
           />
         )}
-      </div>
+        </div>
+      )}
 
       {/* Printable Content - Optimized for single 8.5x11 page */}
       <div ref={reportRef} className="bg-card rounded-xl border border-border p-6 max-w-4xl mx-auto shadow-card print:shadow-none print:border-none print:p-0 print:max-w-none">
@@ -475,7 +485,7 @@ const BenefitsOutput = () => {
           </div>
         </div>
       </div>
-    </AppLayout>
+    </Layout>
   );
 };
 

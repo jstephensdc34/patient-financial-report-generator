@@ -14,6 +14,7 @@ import SignDocument from "./pages/SignDocument";
 import SharedReport from "./pages/SharedReport";
 import TreatmentPlanBuilder from "./pages/TreatmentPlanBuilder";
 import TreatmentPlanEstimate from "./pages/TreatmentPlanEstimate";
+import CombinedReport from "./pages/CombinedReport";
 import ProceduresAdmin from "./pages/admin/ProceduresAdmin";
 import InsuranceAdmin from "./pages/admin/InsuranceAdmin";
 import FeeScheduleAdmin from "./pages/admin/FeeScheduleAdmin";
@@ -47,6 +48,7 @@ const App = () => (
             <Route path="/verification/:id/compact" element={<ProtectedRoute><BenefitsOutputCompact /></ProtectedRoute>} />
             <Route path="/verification/:id/treatment-plan" element={<ProtectedRoute><TreatmentPlanBuilder /></ProtectedRoute>} />
             <Route path="/verification/:id/treatment-plan/estimate/:planId" element={<ProtectedRoute><TreatmentPlanEstimate /></ProtectedRoute>} />
+            <Route path="/verification/:id/treatment-plan/estimate/:planId/print" element={<ProtectedRoute><CombinedReport /></ProtectedRoute>} />
             <Route path="/admin/procedures" element={<ProtectedRoute><ProceduresAdmin /></ProtectedRoute>} />
             <Route path="/admin/insurance" element={<ProtectedRoute><InsuranceAdmin /></ProtectedRoute>} />
             <Route path="/admin/fee-schedules" element={<ProtectedRoute><FeeScheduleAdmin /></ProtectedRoute>} />

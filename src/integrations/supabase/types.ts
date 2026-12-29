@@ -343,6 +343,77 @@ export type Database = {
           },
         ]
       }
+      treatment_plan_template_procedures: {
+        Row: {
+          created_at: string
+          id: string
+          procedure_id: string
+          sort_order: number
+          template_id: string
+          visit_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          procedure_id: string
+          sort_order?: number
+          template_id: string
+          visit_count?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          procedure_id?: string
+          sort_order?: number
+          template_id?: string
+          visit_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "treatment_plan_template_procedures_procedure_id_fkey"
+            columns: ["procedure_id"]
+            isOneToOne: false
+            referencedRelation: "procedures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "treatment_plan_template_procedures_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "treatment_plan_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      treatment_plan_templates: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          updated_at: string
+          visits_per_week: number
+          weeks: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          updated_at?: string
+          visits_per_week?: number
+          weeks?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          updated_at?: string
+          visits_per_week?: number
+          weeks?: number
+        }
+        Relationships: []
+      }
       treatment_plans: {
         Row: {
           created_at: string

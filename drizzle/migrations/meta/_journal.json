@@ -36,6 +36,13 @@
       "when": 1798120788320,
       "tag": "0004_remove_anonymous_signature_listing",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798575184464,
+      "tag": "0005_treatment_plan_templates",
+      "breakpoints": true
     }
   ]
 }

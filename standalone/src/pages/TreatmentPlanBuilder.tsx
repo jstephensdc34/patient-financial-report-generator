@@ -7,7 +7,15 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, FileText, Trash2, Plus } from 'lucide-react';
+import { ArrowLeft, FileText, Trash2, Save, FolderOpen } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { usePlanTemplates, useSavePlanTemplate, useDeletePlanTemplate } from '@/hooks/usePlanTemplates';
+import { applyPlanTemplate, buildTemplateItems, normalizeTemplateName, TEMPLATE_NAME_MAX } from '@/lib/planTemplates';
 import {
   useVerification,
   useInsuranceCompanies,
@@ -32,6 +40,14 @@ const TreatmentPlanBuilder = () => {
   const { data: savedPlans = [] } = useTreatmentPlansForVerification(id || '');
   const saveMutation = useSaveTreatmentPlan();
   const deleteMutation = useDeleteTreatmentPlan();
+  const { data: templates = [] } = usePlanTemplates();
+  const saveTemplateMutation = useSavePlanTemplate();
+  const deleteTemplateMutation = useDeletePlanTemplate();
+  const [templateId, setTemplateId] = useState<string>('');
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [templateName, setTemplateName] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const selectedTemplate = templates.find((t) => t.id === templateId);
 
   const insurance = insuranceCompanies.find((c) => c.id === verification?.insuranceCompanyId);
   const feeSchedule = feeSchedules.find((fs) => fs.insuranceId === verification?.insuranceCompanyId);
@@ -65,6 +81,61 @@ const TreatmentPlanBuilder = () => {
 
   const setVisitCount = (procId: string, count: number) => {
     setSelectedProcedures((prev) => ({ ...prev, [procId]: Math.max(0, Math.min(count, 999)) }));
+  };
+
+  const handleLoadTemplate = () => {
+    if (!selectedTemplate) return;
+    const result = applyPlanTemplate(selectedTemplate, availableProcedures.map((p) => p.id));
+    setWeeks(result.weeks);
+    setVisitsPerWeek(result.visitsPerWeek);
+    setSelectedProcedures(result.selected);
+    toast({
+      title: `Loaded "${selectedTemplate.name}"`,
+      description: result.skipped > 0
+        ? `${result.skipped} procedure${result.skipped === 1 ? ' is' : 's are'} not on this insurance's fee schedule and ${result.skipped === 1 ? 'was' : 'were'} left out.`
+        : undefined,
+    });
+  };
+
+  const templateItems = buildTemplateItems(selectedProcedures, availableProcedures.map((p) => p.id));
+  const trimmedTemplateName = templateName.trim();
+  const replacesTemplate = templates.some(
+    (t) => normalizeTemplateName(t.name) === normalizeTemplateName(trimmedTemplateName),
+  );
+
+  const openSaveDialog = () => {
+    setTemplateName(selectedTemplate?.name ?? '');
+    setSaveOpen(true);
+  };
+
+  const handleSaveTemplate = async () => {
+    if (!trimmedTemplateName) return;
+    try {
+      const saved = await saveTemplateMutation.mutateAsync({
+        name: trimmedTemplateName,
+        weeks: Math.max(0, Math.round(weeks)),
+        visits_per_week: Math.max(0, visitsPerWeek),
+        items: templateItems,
+      });
+      setTemplateId(saved.id);
+      setSaveOpen(false);
+      toast({ title: saved.replaced ? 'Template updated' : 'Template saved', description: trimmedTemplateName });
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Failed to save template';
+      toast({ title: 'Error', description: message, variant: 'destructive' });
+    }
+  };
+
+  const handleDeleteTemplate = async () => {
+    if (!selectedTemplate) return;
+    try {
+      await deleteTemplateMutation.mutateAsync(selectedTemplate.id);
+      toast({ title: 'Template deleted', description: selectedTemplate.name });
+      setTemplateId('');
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Failed to delete template';
+      toast({ title: 'Error', description: message, variant: 'destructive' });
+    }
   };
 
   const items = Object.entries(selectedProcedures)
@@ -144,6 +215,53 @@ const TreatmentPlanBuilder = () => {
               <p className="text-muted-foreground">Verified</p>
               <p className="font-medium">{verification.date}</p>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Plan Templates</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-col md:flex-row gap-3">
+              <div className="flex-1 min-w-0">
+                <Select value={templateId} onValueChange={setTemplateId} disabled={templates.length === 0}>
+                  <SelectTrigger aria-label="Saved template">
+                    <SelectValue placeholder={templates.length === 0 ? 'No saved templates yet' : 'Choose a saved template'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {templates.map((t) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.name} — {t.weeks} wk × {t.visits_per_week}/wk, {t.procedures.length} procedure{t.procedures.length === 1 ? '' : 's'}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" className="gap-2" disabled={!selectedTemplate} onClick={handleLoadTemplate}>
+                  <FolderOpen className="w-4 h-4" />
+                  Load Template
+                </Button>
+                <Button type="button" variant="outline" className="gap-2" onClick={openSaveDialog}>
+                  <Save className="w-4 h-4" />
+                  Save as Template
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Delete template"
+                  disabled={!selectedTemplate}
+                  onClick={() => setDeleteOpen(true)}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              A template saves the plan duration and the checked procedures with their visit counts. Loading one replaces what is entered below.
+            </p>
           </CardContent>
         </Card>
 
@@ -299,6 +417,62 @@ const TreatmentPlanBuilder = () => {
           </Card>
         )}
       </div>
+
+      <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Save as Template</DialogTitle>
+            <DialogDescription>
+              Saves {weeks} weeks × {visitsPerWeek} visits per week and {templateItems.length} checked procedure{templateItems.length === 1 ? '' : 's'}.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSaveTemplate();
+            }}
+            className="space-y-3"
+          >
+            <div>
+              <label htmlFor="template-name" className="text-sm font-medium">Template name</label>
+              <Input
+                id="template-name"
+                value={templateName}
+                maxLength={TEMPLATE_NAME_MAX}
+                placeholder="e.g. Acute Care – 4 Weeks"
+                onChange={(e) => setTemplateName(e.target.value)}
+                autoFocus
+              />
+              {replacesTemplate && (
+                <p className="text-sm text-muted-foreground mt-1">
+                  A template with this name exists. Saving will replace it.
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSaveOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={!trimmedTemplateName || saveTemplateMutation.isPending}>
+                {saveTemplateMutation.isPending ? 'Saving…' : replacesTemplate ? 'Replace Template' : 'Save Template'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this template?</AlertDialogTitle>
+            <AlertDialogDescription>
+              "{selectedTemplate?.name}" will be removed for everyone in the clinic. Estimates already created are not affected.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteTemplate}>Delete Template</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppLayout>
   );
 };

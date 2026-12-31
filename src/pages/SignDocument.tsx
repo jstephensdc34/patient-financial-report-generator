@@ -1,3 +1,5 @@
+import { CoveredServicesGrid } from '@/components/CoveredServicesGrid';
+import type { CoveredServiceSnapshot } from '@/types';
 import { PracticeBrand } from '@/components/PracticeBrand';
 import { usePracticeSettings } from '@/hooks/usePracticeSettings';
 import { getPatientLabels } from '@/lib/practiceSettings';
@@ -28,6 +30,7 @@ interface VerificationData {
   maxDollarCoverage?: string;
   coveragePeriod?: string;
   additionalComments?: string;
+  coveredServicesSnapshot?: CoveredServiceSnapshot[];
   coveredServices?: {
     exams?: boolean | null;
     xrays?: boolean | null;
@@ -416,30 +419,7 @@ const SignDocument = () => {
             </div>
           </div>
 
-          {/* Covered Services Summary */}
-          {verification.coveredServices && (
-            <div className="mb-4">
-              <h3 className="font-display font-semibold text-primary mb-2">Insurance Fee Schedule</h3>
-              <div className="grid grid-cols-4 gap-2">
-                {[
-                  { label: 'Exams', value: verification.coveredServices.exams },
-                  { label: 'X-Rays', value: verification.coveredServices.xrays },
-                  { label: 'Therapies', value: verification.coveredServices.therapies },
-                  { label: 'Massage', value: verification.coveredServices.massage },
-                  { label: 'Spinal Adjustment', value: verification.coveredServices.spinalAdjustment },
-                  { label: 'Extra-spinal Adj.', value: verification.coveredServices.extraspinalAdjustment },
-                  { label: 'Acupuncture', value: verification.coveredServices.acupuncture },
-                ].map((service) => (
-                  <div key={service.label} className="flex items-center gap-2 text-sm bg-secondary rounded-lg p-2">
-                    <span className="text-muted-foreground">{service.label}:</span>
-                    <span className={`font-medium ${service.value === true ? 'text-success' : service.value === false ? 'text-destructive' : 'text-muted-foreground'}`}>
-                      {service.value === true ? 'Yes' : service.value === false ? 'No' : 'N/A'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <CoveredServicesGrid rows={verification.coveredServicesSnapshot} />
 
           {/* Covered & Non-Covered Services Lists */}
           <div className="grid grid-cols-2 gap-6 mb-8">

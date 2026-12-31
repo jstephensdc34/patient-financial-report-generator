@@ -1,3 +1,4 @@
+import { CoveredServicesGrid } from '@/components/CoveredServicesGrid';
 import { PracticeBrand } from '@/components/PracticeBrand';
 import { usePracticeSettings } from '@/hooks/usePracticeSettings';
 import { getPublicAppOrigin, getPatientLabels } from '@/lib/practiceSettings';
@@ -364,30 +365,7 @@ const BenefitsOutput = ({ embedded = false }: BenefitsOutputProps) => {
           </div>
         )}
 
-        {/* Covered Services Summary - Compact */}
-        {verification.coveredServices && (
-          <div className="mb-4">
-            <h3 className="font-display font-semibold text-primary text-sm mb-2">Covered Services</h3>
-            <div className="grid grid-cols-4 gap-2">
-              {[
-                { label: 'Exams', value: verification.coveredServices.exams },
-                { label: 'X-Rays', value: verification.coveredServices.xrays },
-                { label: 'Therapies', value: verification.coveredServices.therapies },
-                { label: 'Massage', value: verification.coveredServices.massage },
-                { label: 'Spinal Adj.', value: verification.coveredServices.spinalAdjustment },
-                { label: 'Extra-spinal', value: verification.coveredServices.extraspinalAdjustment },
-                { label: 'Acupuncture', value: verification.coveredServices.acupuncture },
-              ].map((service) => (
-                <div key={service.label} className="flex items-center gap-1 text-xs bg-secondary rounded p-1.5">
-                  <span className="text-muted-foreground">{service.label}:</span>
-                  <span className={`font-medium ${service.value === true ? 'text-success' : service.value === false ? 'text-destructive' : 'text-muted-foreground'}`}>
-                    {service.value === true ? 'Yes' : service.value === false ? 'No' : 'N/A'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <CoveredServicesGrid rows={verification.coveredServicesSnapshot} />
 
         {verification.additionalComments && (
           <div className="mb-3 text-xs">

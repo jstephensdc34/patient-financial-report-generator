@@ -1,3 +1,5 @@
+import { useCoveredServices } from '@/hooks/useCoveredServices';
+import { editableSnapshot, makeServiceSnapshot, snapshotValues } from '@/lib/coveredServices';
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { AppLayout } from '@/components/AppLayout';
@@ -22,6 +24,8 @@ const EditVerificationPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const catalog = useCoveredServices();
+  const [coverageEdited, setCoverageEdited] = useState(false);
   const { settings: practiceSettings } = usePracticeSettings();
   const patientLabels = getPatientLabels(practiceSettings);
   const { data: insuranceCompanies = [], isLoading: loadingInsurance } = useInsuranceCompanies();
@@ -77,14 +81,28 @@ const EditVerificationPage = () => {
         selectedDisclosures: existingVerification.selectedDisclosures,
         acupuncture: existingVerification.acupuncture,
         coveredServices: existingVerification.coveredServices,
+        coveredServicesSnapshot: existingVerification.coveredServicesSnapshot,
       });
       setShowAcupuncture(!!existingVerification.acupuncture);
+      setCoverageEdited(true);
       setIsInitialized(true);
     }
   }, [existingVerification, isInitialized]);
 
+  useEffect(() => {
+    if (catalog.data && isInitialized) setForm(previous => ({ ...previous, coveredServicesSnapshot: editableSnapshot(previous.coveredServicesSnapshot || [], catalog.data) }));
+  }, [catalog.data, isInitialized]);
+
+  const selectPayer = (value: string) => {
+    const selected = insuranceCompanies.find(company => company.id === value);
+    const replace = !coverageEdited || window.confirm('Replace your edited service coverage with this payer’s defaults? Cancel keeps your selections with the new payer.');
+    setForm(previous => ({ ...previous, insuranceCompanyId: value, ...(replace ? { coveredServicesSnapshot: makeServiceSnapshot(catalog.data || [], selected?.defaultCoveredServices) } : {}) }));
+    if (replace) setCoverageEdited(false);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (catalog.isLoading || catalog.error) { toast({ title: 'Coverage unavailable', description: 'Please load covered services before saving.', variant: 'destructive' }); return; }
     
     if (!form.patientName || !form.insuranceCompanyId || !id) {
       toast({
@@ -114,7 +132,8 @@ const EditVerificationPage = () => {
         additionalComments: form.additionalComments,
         selectedDisclosures: form.selectedDisclosures,
         acupuncture: showAcupuncture ? form.acupuncture : undefined,
-        coveredServices: form.coveredServices,
+        coveredServices: snapshotValues(form.coveredServicesSnapshot),
+        coveredServicesSnapshot: form.coveredServicesSnapshot,
       });
       
       toast({
@@ -256,7 +275,8 @@ const EditVerificationPage = () => {
               ) : (
                 <Select
                   value={form.insuranceCompanyId}
-                  onValueChange={(value) => setForm({ ...form, insuranceCompanyId: value })}
+                  disabled={catalog.isLoading || !!catalog.error}
+                  onValueChange={selectPayer}
                 >
                   <SelectTrigger id="insurance">
                     <SelectValue placeholder="Select insurance company" />
@@ -485,8 +505,8 @@ const EditVerificationPage = () => {
 
         {/* Covered Services */}
         <CoveredServicesSection
-          coveredServices={form.coveredServices}
-          onChange={(services) => setForm({ ...form, coveredServices: services })}
+          rows={form.coveredServicesSnapshot}
+          onChange={(rows) => { setCoverageEdited(true); setForm({ ...form, coveredServicesSnapshot: rows }); }}
           animationDelay="225ms"
         />
 

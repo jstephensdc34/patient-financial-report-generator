@@ -1,3 +1,6 @@
+import { CoverageEditor } from '@/components/CoverageEditor';
+import { useCoveredServices } from '@/hooks/useCoveredServices';
+import { makeServiceSnapshot } from '@/lib/coveredServices';
 import { useState } from 'react';
 import { AppLayout } from '@/components/AppLayout';
 import { PageHeader } from '@/components/PageHeader';
@@ -14,18 +17,9 @@ import type { InsuranceCompany, CoveredServices } from '@/types';
 import { Plus, Pencil, Trash2, Building2, DollarSign, ClipboardCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-const SERVICE_CATEGORIES = [
-  { key: 'exams', label: 'Exams' },
-  { key: 'xrays', label: 'X-Rays' },
-  { key: 'therapies', label: 'Therapies' },
-  { key: 'massage', label: 'Massage' },
-  { key: 'spinalAdjustment', label: 'Spinal Adjustment' },
-  { key: 'extraspinalAdjustment', label: 'Extra-spinal Adjustments' },
-  { key: 'acupuncture', label: 'Acupuncture' },
-] as const;
-
 const InsuranceAdmin = () => {
   const { toast } = useToast();
+  const catalog = useCoveredServices();
   const navigate = useNavigate();
   const { data: insuranceCompanies = [], isLoading } = useInsuranceCompanies();
   const addInsuranceCompany = useAddInsuranceCompany();
@@ -47,6 +41,9 @@ const InsuranceAdmin = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    if (catalog.isLoading || catalog.error) {
+      toast({ title: 'Coverage unavailable', description: 'Please wait for covered services to load before saving.', variant: 'destructive' }); return;
+    }
     if (!form.name) {
       toast({
         title: 'Missing Information',
@@ -89,16 +86,6 @@ const InsuranceAdmin = () => {
       defaultCoveredServices: company.defaultCoveredServices || {},
     });
     setIsDialogOpen(true);
-  };
-
-  const handleCoveredServiceChange = (key: keyof CoveredServices, value: boolean | null) => {
-    setForm(prev => ({
-      ...prev,
-      defaultCoveredServices: {
-        ...prev.defaultCoveredServices,
-        [key]: value,
-      }
-    }));
   };
 
   const handleDelete = async (id: string) => {
@@ -158,41 +145,17 @@ const InsuranceAdmin = () => {
                 <p className="text-sm text-muted-foreground">
                   Set default coverage values that will pre-populate when this insurance is selected.
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {SERVICE_CATEGORIES.map(({ key, label }) => (
-                    <div key={key} className="flex items-center justify-between p-3 rounded-lg bg-secondary/50 border">
-                      <Label className="font-medium text-sm">{label}</Label>
-                      <RadioGroup
-                        value={form.defaultCoveredServices[key] === true ? 'yes' : form.defaultCoveredServices[key] === false ? 'no' : ''}
-                        onValueChange={(value) => {
-                          if (value === 'yes') handleCoveredServiceChange(key, true);
-                          else if (value === 'no') handleCoveredServiceChange(key, false);
-                        }}
-                        className="flex gap-3"
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <RadioGroupItem value="yes" id={`${key}-yes`} className="h-4 w-4" />
-                          <Label htmlFor={`${key}-yes`} className="text-sm font-normal cursor-pointer">
-                            Yes
-                          </Label>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <RadioGroupItem value="no" id={`${key}-no`} className="h-4 w-4" />
-                          <Label htmlFor={`${key}-no`} className="text-sm font-normal cursor-pointer">
-                            No
-                          </Label>
-                        </div>
-                      </RadioGroup>
-                    </div>
-                  ))}
-                </div>
+                {catalog.isLoading ? <p>Loading covered services…</p> : catalog.error ? <p className="text-destructive">Unable to load covered services.</p> : <CoverageEditor
+                  rows={makeServiceSnapshot(catalog.data || [], form.defaultCoveredServices)}
+                  onChange={rows => setForm(previous => ({ ...previous, defaultCoveredServices: { ...previous.defaultCoveredServices, ...Object.fromEntries(rows.map(row => [row.slug, row.covered])) } }))}
+                />}
               </div>
 
               <div className="flex justify-end gap-3 pt-4">
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={addInsuranceCompany.isPending || updateInsuranceCompany.isPending}>
+                <Button type="submit" disabled={addInsuranceCompany.isPending || updateInsuranceCompany.isPending || catalog.isLoading || !!catalog.error}>
                   {editingCompany ? 'Update' : 'Add'} Company
                 </Button>
               </div>

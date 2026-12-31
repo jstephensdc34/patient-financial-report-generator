@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.practice_settings (
 INSERT INTO public.practice_settings (id) VALUES (true) ON CONFLICT (id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS public.procedures (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, cpt_code text NOT NULL,
- baseline_cost numeric NOT NULL DEFAULT 0 CHECK (baseline_cost >= 0),
+ baseline_cost numeric DEFAULT NULL CHECK (baseline_cost >= 0),
  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS public.insurance_companies (
@@ -355,30 +355,54 @@ CREATE POLICY "Staff practice logos DELETE" ON storage.objects FOR DELETE TO aut
 -- Clinic name placeholder: earlier installers used a sample clinic name; unedited copies switch to the neutral placeholder.
 ALTER TABLE public.practice_settings ALTER COLUMN practice_name SET DEFAULT 'Your Clinic Name';
 UPDATE public.practice_settings SET practice_name = 'Your Clinic Name' WHERE practice_name = 'Integrative Health & Chiropractic';
+ALTER TABLE public.procedures ALTER COLUMN baseline_cost DROP NOT NULL;
+ALTER TABLE public.procedures ALTER COLUMN baseline_cost SET DEFAULT NULL;
+-- Dynamic service catalog and historical coverage snapshots. Existing flags stay for compatibility.
+CREATE TABLE IF NOT EXISTS public.covered_services (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), slug text NOT NULL UNIQUE CHECK (slug ~ '^[a-z][a-z0-9_]*$'),
+ name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 80), sort_order integer NOT NULL DEFAULT 0,
+ is_active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.covered_services TO authenticated;
+GRANT ALL ON public.covered_services TO service_role;
+ALTER TABLE public.covered_services ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Staff manage covered services" ON public.covered_services;
+CREATE POLICY "Staff manage covered services" ON public.covered_services FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE INDEX IF NOT EXISTS covered_services_order_idx ON public.covered_services(sort_order, id);
+ALTER TABLE public.insurance_companies ADD COLUMN IF NOT EXISTS default_covered_services jsonb;
+ALTER TABLE public.verifications ADD COLUMN IF NOT EXISTS covered_services_snapshot jsonb;
+UPDATE public.verifications SET covered_services_snapshot = jsonb_build_array(
+ jsonb_build_object('slug','exams','name','Exams','covered',covered_exams),
+ jsonb_build_object('slug','xrays','name','X-Rays','covered',covered_xrays),
+ jsonb_build_object('slug','therapies','name','Therapies','covered',covered_therapies),
+ jsonb_build_object('slug','massage','name','Massage','covered',covered_massage),
+ jsonb_build_object('slug','adjustments','name','Spinal Adj.','covered',covered_spinal_adjustment),
+ jsonb_build_object('slug','extremity_adjustments','name','Extra-spinal','covered',covered_extraspinal_adjustment),
+ jsonb_build_object('slug','acupuncture','name','Acupuncture','covered',covered_acupuncture)) WHERE covered_services_snapshot IS NULL;
 -- ===== Physical therapy starter data (safe to re-run: only adds rows that are missing; edit freely afterwards) =====
--- Baseline costs of 0 are placeholders for codes without a suggested fee; enter your own on the Procedures screen.
+-- All clinic-specific baseline prices start blank; enter your own on the Procedures screen.
 WITH p(cpt_code, name, baseline_cost) AS (VALUES
- ('97161','PT Evaluation – Low Complexity',150),
- ('97162','PT Evaluation – Moderate Complexity',185),
- ('97163','PT Evaluation – High Complexity',225),
- ('97164','PT Re-Evaluation',115),
- ('97110','Therapeutic Exercise (Strength & Mobility, 15 min)',60),
- ('97112','Neuromuscular Re-Education (Balance & Posture, 15 min)',65),
- ('97116','Gait Training Therapy (15 min)',60),
- ('97140','Manual Therapy / Soft Tissue Release (15 min)',60),
- ('97530','Therapeutic Activities (Functional Movement, 15 min)',65),
- ('97535','Self-Care / Home Management Training (15 min)',60),
- ('97012','Mechanical Traction',45),
- ('97014','Electrical Muscle Stimulation (Unattended)',35),
- ('97035','Therapeutic Ultrasound (15 min)',40),
- ('97010','Hot or Cold Pack Therapy',20),
- ('20560','Dry Needling (1–2 Muscles)',65),
- ('20561','Dry Needling (3 or More Muscles)',85),
- ('97124','Therapeutic Massage (15 min)',50),
- ('97032','Electrical Stimulation (Attended / Manual, 15 min)',0),
- ('97016','Vasopneumatic Compression Therapy (e.g., Cold Compression)',0),
- ('97033','Iontophoresis (15 min)',0),
- ('97750','Physical Performance Test / Functional Assessment (15 min)',0))
+ ('97161','PT Evaluation – Low Complexity',NULL::numeric),
+ ('97162','PT Evaluation – Moderate Complexity',NULL::numeric),
+ ('97163','PT Evaluation – High Complexity',NULL::numeric),
+ ('97164','PT Re-Evaluation',NULL::numeric),
+ ('97110','Therapeutic Exercise (Strength & Mobility, 15 min)',NULL::numeric),
+ ('97112','Neuromuscular Re-Education (Balance & Posture, 15 min)',NULL::numeric),
+ ('97116','Gait Training Therapy (15 min)',NULL::numeric),
+ ('97140','Manual Therapy / Soft Tissue Release (15 min)',NULL::numeric),
+ ('97530','Therapeutic Activities (Functional Movement, 15 min)',NULL::numeric),
+ ('97535','Self-Care / Home Management Training (15 min)',NULL::numeric),
+ ('97012','Mechanical Traction',NULL::numeric),
+ ('97014','Electrical Muscle Stimulation (Unattended)',NULL::numeric),
+ ('97035','Therapeutic Ultrasound (15 min)',NULL::numeric),
+ ('97010','Hot or Cold Pack Therapy',NULL::numeric),
+ ('20560','Dry Needling (1–2 Muscles)',NULL::numeric),
+ ('20561','Dry Needling (3 or More Muscles)',NULL::numeric),
+ ('97124','Therapeutic Massage (15 min)',NULL::numeric),
+ ('97032','Electrical Stimulation (Attended / Manual, 15 min)',NULL::numeric),
+ ('97016','Vasopneumatic Compression Therapy (e.g., Cold Compression)',NULL::numeric),
+ ('97033','Iontophoresis (15 min)',NULL::numeric),
+ ('97750','Physical Performance Test / Functional Assessment (15 min)',NULL::numeric))
 INSERT INTO public.procedures (cpt_code, name, baseline_cost)
 SELECT cpt_code, name, baseline_cost FROM p
 WHERE NOT EXISTS (SELECT 1 FROM public.procedures x WHERE x.cpt_code = p.cpt_code)
@@ -428,6 +452,22 @@ INSERT INTO public.disclosures (title, content, is_active, is_default)
 SELECT title, content, true, is_default FROM d
 WHERE NOT EXISTS (SELECT 1 FROM public.disclosures x WHERE x.title = d.title)
 ON CONFLICT DO NOTHING;
+
+INSERT INTO public.covered_services (slug,name,sort_order) VALUES
+ ('pt_evaluations','PT Evaluations',0),
+ ('therapeutic_exercise','Therapeutic Exercise',1),
+ ('manual_therapy','Manual Therapy',2),
+ ('neuromuscular_reed','Neuromuscular Re-Ed',3),
+ ('modalities','Modalities',4),
+ ('dry_needling','Dry Needling',5),
+ ('massage','Massage',6)
+ON CONFLICT (slug) DO NOTHING;
+
+-- Initialize new dynamic defaults once; preserve buyer edits on every rerun.
+UPDATE public.insurance_companies SET default_covered_services = jsonb_build_object(
+ 'pt_evaluations',default_covered_exams,'therapeutic_exercise',default_covered_therapies,'manual_therapy',default_covered_therapies,
+ 'neuromuscular_reed',default_covered_therapies,'modalities',default_covered_therapies,'dry_needling',false,'massage',default_covered_massage)
+WHERE default_covered_services IS NULL;
 
 COMMIT;
 -- This installer does not disable email confirmation or enable OAuth providers.

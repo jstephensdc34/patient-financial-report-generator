@@ -44,7 +44,13 @@ export interface AcupunctureBenefits {
   visitLimit?: number;
 }
 
+export interface ServiceCatalogItem {
+  id: string; slug: string; name: string; sort_order: number; is_active: boolean; created_at: string;
+}
+export interface CoveredServiceSnapshot { slug: string; name: string; covered: boolean | null; }
+
 export interface CoveredServices {
+  [slug: string]: boolean | null | undefined;
   exams?: boolean | null;
   xrays?: boolean | null;
   therapies?: boolean | null;
@@ -72,6 +78,7 @@ export interface VerificationForm {
   selectedDisclosures: string[];
   acupuncture?: AcupunctureBenefits;
   coveredServices?: CoveredServices;
+  coveredServicesSnapshot?: CoveredServiceSnapshot[];
 }
 
 export interface InsuranceTermDefinition {

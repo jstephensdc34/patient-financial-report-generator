@@ -14,6 +14,13 @@ export type Database = {
   }
   public: {
     Tables: {
+      covered_services: {
+        Row: { id: string; slug: string; name: string; sort_order: number; is_active: boolean; created_at: string }
+        Insert: { id?: string; slug: string; name: string; sort_order?: number; is_active?: boolean; created_at?: string }
+        Update: { id?: string; slug?: string; name?: string; sort_order?: number; is_active?: boolean; created_at?: string }
+        ComputedFields: never
+        Relationships: []
+      }
       disclosures: {
         Row: {
           content: string
@@ -94,6 +101,7 @@ export type Database = {
       insurance_companies: {
         Row: {
           created_at: string
+          default_covered_services: Json | null
           default_covered_acupuncture: boolean | null
           default_covered_exams: boolean | null
           default_covered_extraspinal_adjustment: boolean | null
@@ -109,6 +117,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          default_covered_services?: Json | null
           default_covered_acupuncture?: boolean | null
           default_covered_exams?: boolean | null
           default_covered_extraspinal_adjustment?: boolean | null
@@ -123,6 +132,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          default_covered_services?: Json | null
           default_covered_acupuncture?: boolean | null
           default_covered_exams?: boolean | null
           default_covered_extraspinal_adjustment?: boolean | null
@@ -200,7 +210,7 @@ export type Database = {
       }
       procedures: {
         Row: {
-          baseline_cost: number
+          baseline_cost: number | null
           cpt_code: string
           created_at: string
           id: string
@@ -209,7 +219,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          baseline_cost?: number
+          baseline_cost?: number | null
           cpt_code: string
           created_at?: string
           id?: string
@@ -217,7 +227,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          baseline_cost?: number
+          baseline_cost?: number | null
           cpt_code?: string
           created_at?: string
           id?: string
@@ -552,6 +562,7 @@ export type Database = {
           coinsurance_percentage: number | null
           copay_amount: number | null
           coverage_period: string | null
+          covered_services_snapshot: Json | null
           covered_acupuncture: boolean | null
           covered_exams: boolean | null
           covered_extraspinal_adjustment: boolean | null
@@ -594,6 +605,7 @@ export type Database = {
           coinsurance_percentage?: number | null
           copay_amount?: number | null
           coverage_period?: string | null
+          covered_services_snapshot?: Json | null
           covered_acupuncture?: boolean | null
           covered_exams?: boolean | null
           covered_extraspinal_adjustment?: boolean | null
@@ -635,6 +647,7 @@ export type Database = {
           coinsurance_percentage?: number | null
           copay_amount?: number | null
           coverage_period?: string | null
+          covered_services_snapshot?: Json | null
           covered_acupuncture?: boolean | null
           covered_exams?: boolean | null
           covered_extraspinal_adjustment?: boolean | null

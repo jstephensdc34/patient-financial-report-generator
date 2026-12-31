@@ -14,6 +14,34 @@ export type Database = {
   }
   public: {
     Tables: {
+      covered_services: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          slug: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          slug: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          slug?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
       disclosures: {
         Row: {
           content: string
@@ -98,6 +126,7 @@ export type Database = {
           default_covered_exams: boolean | null
           default_covered_extraspinal_adjustment: boolean | null
           default_covered_massage: boolean | null
+          default_covered_services: Json | null
           default_covered_spinal_adjustment: boolean | null
           default_covered_therapies: boolean | null
           default_covered_xrays: boolean | null
@@ -113,6 +142,7 @@ export type Database = {
           default_covered_exams?: boolean | null
           default_covered_extraspinal_adjustment?: boolean | null
           default_covered_massage?: boolean | null
+          default_covered_services?: Json | null
           default_covered_spinal_adjustment?: boolean | null
           default_covered_therapies?: boolean | null
           default_covered_xrays?: boolean | null
@@ -127,6 +157,7 @@ export type Database = {
           default_covered_exams?: boolean | null
           default_covered_extraspinal_adjustment?: boolean | null
           default_covered_massage?: boolean | null
+          default_covered_services?: Json | null
           default_covered_spinal_adjustment?: boolean | null
           default_covered_therapies?: boolean | null
           default_covered_xrays?: boolean | null
@@ -575,6 +606,7 @@ export type Database = {
           covered_exams: boolean | null
           covered_extraspinal_adjustment: boolean | null
           covered_massage: boolean | null
+          covered_services_snapshot: Json | null
           covered_spinal_adjustment: boolean | null
           covered_therapies: boolean | null
           covered_xrays: boolean | null
@@ -617,6 +649,7 @@ export type Database = {
           covered_exams?: boolean | null
           covered_extraspinal_adjustment?: boolean | null
           covered_massage?: boolean | null
+          covered_services_snapshot?: Json | null
           covered_spinal_adjustment?: boolean | null
           covered_therapies?: boolean | null
           covered_xrays?: boolean | null
@@ -658,6 +691,7 @@ export type Database = {
           covered_exams?: boolean | null
           covered_extraspinal_adjustment?: boolean | null
           covered_massage?: boolean | null
+          covered_services_snapshot?: Json | null
           covered_spinal_adjustment?: boolean | null
           covered_therapies?: boolean | null
           covered_xrays?: boolean | null

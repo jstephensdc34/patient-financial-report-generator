@@ -169,4 +169,53 @@ class Security(unittest.TestCase):
     def test_24_per_login_policies_are_gone(self):
         self.assertEqual(sql("SELECT count(*) FROM pg_policies WHERE schemaname='public' AND policyname LIKE 'Own %' AND tablename<>'profiles'"),'0')
 
+    def test_25_covered_services_staff_crud_and_anon_denied(self):
+        slug='synthetic_'+uuid.uuid4().hex
+        r=request('POST','covered_services',A,body={'slug':slug,'name':'Synthetic Therapy','sort_order':99});self.assertEqual(r.status_code,201,r.text)
+        row=r.json()[0];path=f"covered_services?id=eq.{row['id']}"
+        self.assertEqual(request('PATCH',path,B,body={'name':'Renamed Therapy','is_active':False}).status_code,200)
+        self.assertEqual(request('GET',path,B).json()[0]['is_active'],False)
+        self.assertEqual(request('GET','covered_services').status_code,401)
+        self.assertEqual(request('PATCH',path,body={'name':'Intruder'}).status_code,401)
+        self.assertEqual(request('DELETE',path,B).status_code,200)
+    def test_26_catalog_edits_preserve_verification_and_captured_evidence(self):
+        slug='historical_'+uuid.uuid4().hex
+        r=request('POST','covered_services',A,body={'slug':slug,'name':'Original Therapy'});self.assertEqual(r.status_code,201,r.text)
+        service=r.json()[0]
+        snapshot=[{'slug':slug,'name':'Original Therapy','covered':None}]
+        verification=str(uuid.uuid4())
+        token,row=self.signing(verification)
+        self.assertEqual(request('PATCH',f'verifications?id=eq.{verification}',A,body={'covered_services_snapshot':snapshot}).status_code,200)
+        for method,body in [('PATCH',{'name':'Renamed Therapy','is_active':False}),('DELETE',None)]:
+            self.assertEqual(request(method,f"covered_services?id=eq.{service['id']}",B,body=body).status_code,200)
+            self.assertEqual(request('GET',f'verifications?id=eq.{verification}',B).json()[0]['covered_services_snapshot'],snapshot)
+            self.assertEqual(request('GET','verification_signatures?select=signing_payload',token=token).json()[0]['signing_payload'],row['signing_payload'])
+    def test_27_installer_preserves_custom_defaults_and_catalog(self):
+        slug='preserve_'+uuid.uuid4().hex
+        service=request('POST','covered_services',A,body={'slug':slug,'name':'Keep My Name','sort_order':45,'is_active':False}).json()[0]
+        payer=request('POST','insurance_companies',A,body={'name':'Synthetic Payer '+slug,'default_covered_services':{slug:True}}).json()[0]
+        result=subprocess.run(['psql',DSN,'-v','ON_ERROR_STOP=1','-f',str(Path(__file__).parents[1]/os.environ.get('PFRG_TEST_SETUP_FILE','setup_chiropractic.sql'))],capture_output=True,text=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        saved=request('GET',f"covered_services?id=eq.{service['id']}",B).json()[0]
+        self.assertEqual((saved['name'],saved['sort_order'],saved['is_active']),('Keep My Name',45,False))
+        self.assertEqual(request('GET',f"insurance_companies?id=eq.{payer['id']}",B).json()[0]['default_covered_services'],{slug:True})
+
+    def test_28_clinic_starter_service_defaults(self):
+        pt=os.environ.get('PFRG_TEST_SETUP_FILE','setup_chiropractic.sql')=='setup_physical_therapy.sql'
+        slugs=['pt_evaluations','therapeutic_exercise','manual_therapy','neuromuscular_reed','modalities','dry_needling','massage'] if pt else ['exams','xrays','adjustments','extremity_adjustments','therapies','massage','acupuncture']
+        present={row['slug'] for row in request('GET','covered_services',A).json()}
+        self.assertTrue(set(slugs)<=present)
+        covered=set(slugs[:5]) if pt else {'exams','xrays','adjustments','therapies'}
+        expected={slug:slug in covered for slug in slugs}
+        for name in ['Blue Cross Blue Shield (BCBS)','UnitedHealthcare (UHC)','Cigna','Humana']:
+            rows=request('GET','insurance_companies',A).json()
+            self.assertEqual(next(row['default_covered_services'] for row in rows if row['name']==name),expected)
+        rows=request('GET','insurance_companies',A).json()
+        medicare=expected if pt else {slug:slug=='adjustments' for slug in slugs}
+        self.assertEqual(next(row['default_covered_services'] for row in rows if row['name']=='Medicare (Part B)'),medicare)
+        self.assertEqual(next(row['default_covered_services'] for row in rows if row['name']=='Self-Pay / Uninsured'),{slug:False for slug in slugs})
+    def test_29_new_install_starter_prices_are_blank(self):
+        self.assertEqual(sql('SELECT count(*) FROM public.procedures WHERE baseline_cost IS NOT NULL'),'0')
+        self.assertEqual(sql('SELECT count(*) FROM public.fee_schedules WHERE fee_amount IS NOT NULL'),'0')
+
 if __name__=='__main__': unittest.main(verbosity=2)

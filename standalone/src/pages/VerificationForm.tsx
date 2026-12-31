@@ -1,3 +1,5 @@
+import { useCoveredServices } from '@/hooks/useCoveredServices';
+import { editableSnapshot, makeServiceSnapshot, snapshotValues } from '@/lib/coveredServices';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/components/AppLayout';
@@ -21,6 +23,8 @@ import { CoveredServicesSection } from '@/components/CoveredServicesSection';
 const VerificationFormPage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const catalog = useCoveredServices();
+  const [coverageEdited, setCoverageEdited] = useState(false);
   const { settings: practiceSettings } = usePracticeSettings();
   const patientLabels = getPatientLabels(practiceSettings);
   const { data: insuranceCompanies = [], isLoading: loadingInsurance } = useInsuranceCompanies();
@@ -66,8 +70,22 @@ const VerificationFormPage = () => {
     }
   }, [disclosures]);
 
+  useEffect(() => {
+    if (catalog.data) setForm(previous => ({ ...previous, coveredServicesSnapshot: previous.coveredServicesSnapshot === undefined
+      ? makeServiceSnapshot(catalog.data, insuranceCompanies.find(company => company.id === previous.insuranceCompanyId)?.defaultCoveredServices)
+      : editableSnapshot(previous.coveredServicesSnapshot, catalog.data) }));
+  }, [catalog.data]);
+
+  const selectPayer = (value: string) => {
+    const selected = insuranceCompanies.find(company => company.id === value);
+    const replace = !coverageEdited || window.confirm('Replace your edited service coverage with this payer’s defaults? Cancel keeps your selections with the new payer.');
+    setForm(previous => ({ ...previous, insuranceCompanyId: value, ...(replace ? { coveredServicesSnapshot: makeServiceSnapshot(catalog.data || [], selected?.defaultCoveredServices) } : {}) }));
+    if (replace) setCoverageEdited(false);
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (catalog.isLoading || catalog.error) { toast({ title: 'Coverage unavailable', description: 'Please load covered services before saving.', variant: 'destructive' }); return; }
     if (addVerification.isPending) return;
     const submitter = (e.nativeEvent as SubmitEvent).submitter;
     const destination = submitter instanceof HTMLButtonElement && submitter.value === 'treatment-plan'
@@ -100,7 +118,8 @@ const VerificationFormPage = () => {
         additionalComments: form.additionalComments,
         selectedDisclosures: form.selectedDisclosures,
         acupuncture: showAcupuncture ? form.acupuncture : undefined,
-        coveredServices: form.coveredServices,
+        coveredServices: snapshotValues(form.coveredServicesSnapshot),
+        coveredServicesSnapshot: form.coveredServicesSnapshot,
       });
       
       toast({
@@ -211,15 +230,8 @@ const VerificationFormPage = () => {
               ) : (
                 <Select
                   value={form.insuranceCompanyId}
-                  onValueChange={(value) => {
-                    const selectedCompany = insuranceCompanies.find(c => c.id === value);
-                    setForm(prev => ({ 
-                      ...prev, 
-                      insuranceCompanyId: value,
-                      // Pre-populate covered services from insurance defaults if not already set
-                      coveredServices: prev.coveredServices || selectedCompany?.defaultCoveredServices || undefined,
-                    }));
-                  }}
+                  disabled={catalog.isLoading || !!catalog.error}
+                  onValueChange={selectPayer}
                 >
                   <SelectTrigger id="insurance">
                     <SelectValue placeholder="Select insurance company" />
@@ -448,8 +460,8 @@ const VerificationFormPage = () => {
 
         {/* Covered Services */}
         <CoveredServicesSection
-          coveredServices={form.coveredServices}
-          onChange={(services) => setForm({ ...form, coveredServices: services })}
+          rows={form.coveredServicesSnapshot}
+          onChange={(rows) => { setCoverageEdited(true); setForm({ ...form, coveredServicesSnapshot: rows }); }}
           animationDelay="225ms"
         />
 

@@ -1,5 +1,8 @@
+import { legacyDefaults, legacySnapshot, snapshotValues } from '@/lib/coveredServices';
+import type { CoveredServiceSnapshot } from '@/types';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import type { Json } from '@/integrations/supabase/schema';
 import type { Procedure, InsuranceCompany, Disclosure, FeeSchedule, FeeScheduleItem, VerificationForm, CoveredServices } from '@/types';
 
 // Database types mapping
@@ -13,6 +16,7 @@ interface DbProcedure {
 }
 
 interface DbInsuranceCompany {
+  default_covered_services: CoveredServices | null;
   id: string;
   name: string;
   phone: string | null;
@@ -48,6 +52,7 @@ interface DbDisclosure {
 }
 
 interface DbVerification {
+  covered_services_snapshot: CoveredServiceSnapshot[] | null;
   id: string;
   patient_name: string;
   verification_date: string;
@@ -101,15 +106,12 @@ const toInsuranceCompany = (db: DbInsuranceCompany): InsuranceCompany => ({
   id: db.id,
   name: db.name,
   phone: db.phone || undefined,
-  defaultCoveredServices: (db.default_covered_exams !== null || db.default_covered_xrays !== null || db.default_covered_therapies !== null || db.default_covered_massage !== null || db.default_covered_spinal_adjustment !== null || db.default_covered_extraspinal_adjustment !== null || db.default_covered_acupuncture !== null) ? {
-    exams: db.default_covered_exams,
-    xrays: db.default_covered_xrays,
-    therapies: db.default_covered_therapies,
-    massage: db.default_covered_massage,
+  defaultCoveredServices: db.default_covered_services ?? legacyDefaults({
+    exams: db.default_covered_exams, xrays: db.default_covered_xrays,
+    therapies: db.default_covered_therapies, massage: db.default_covered_massage,
     spinalAdjustment: db.default_covered_spinal_adjustment,
-    extraspinalAdjustment: db.default_covered_extraspinal_adjustment,
-    acupuncture: db.default_covered_acupuncture,
-  } : undefined,
+    extraspinalAdjustment: db.default_covered_extraspinal_adjustment, acupuncture: db.default_covered_acupuncture,
+  }),
 });
 
 const toDisclosure = (db: DbDisclosure): Disclosure => ({
@@ -157,15 +159,16 @@ const toVerification = (db: DbVerification): VerificationForm => ({
     copay: db.acupuncture_copay_amount ?? undefined,
     visitLimit: db.acupuncture_visit_limitations ? parseInt(db.acupuncture_visit_limitations) : undefined,
   } : undefined,
-  coveredServices: (db.covered_exams !== null || db.covered_xrays !== null || db.covered_therapies !== null || db.covered_massage !== null || db.covered_spinal_adjustment !== null || db.covered_extraspinal_adjustment !== null || db.covered_acupuncture !== null) ? {
-    exams: db.covered_exams,
-    xrays: db.covered_xrays,
-    therapies: db.covered_therapies,
-    massage: db.covered_massage,
-    spinalAdjustment: db.covered_spinal_adjustment,
-    extraspinalAdjustment: db.covered_extraspinal_adjustment,
-    acupuncture: db.covered_acupuncture,
-  } : undefined,
+  coveredServices: snapshotValues(db.covered_services_snapshot ?? legacySnapshot({
+    exams: db.covered_exams, xrays: db.covered_xrays, therapies: db.covered_therapies,
+    massage: db.covered_massage, spinalAdjustment: db.covered_spinal_adjustment,
+    extraspinalAdjustment: db.covered_extraspinal_adjustment, acupuncture: db.covered_acupuncture,
+  })),
+  coveredServicesSnapshot: db.covered_services_snapshot ?? legacySnapshot({
+    exams: db.covered_exams, xrays: db.covered_xrays, therapies: db.covered_therapies,
+    massage: db.covered_massage, spinalAdjustment: db.covered_spinal_adjustment,
+    extraspinalAdjustment: db.covered_extraspinal_adjustment, acupuncture: db.covered_acupuncture,
+  }),
 });
 
 // Procedures hooks
@@ -255,6 +258,7 @@ export const useAddInsuranceCompany = () => {
       const { data, error } = await supabase
         .from('insurance_companies')
         .insert({
+          default_covered_services: company.defaultCoveredServices ?? {},
           name: company.name,
           phone: company.phone || null,
           default_covered_exams: company.defaultCoveredServices?.exams ?? null,
@@ -282,6 +286,7 @@ export const useUpdateInsuranceCompany = () => {
       if (company.name !== undefined) updates.name = company.name;
       if (company.phone !== undefined) updates.phone = company.phone || null;
       if (company.defaultCoveredServices !== undefined) {
+        updates.default_covered_services = company.defaultCoveredServices;
         updates.default_covered_exams = company.defaultCoveredServices?.exams ?? null;
         updates.default_covered_xrays = company.defaultCoveredServices?.xrays ?? null;
         updates.default_covered_therapies = company.defaultCoveredServices?.therapies ?? null;
@@ -445,7 +450,7 @@ export const useVerifications = () => {
         .select('*')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      return (data as DbVerification[]).map(toVerification);
+      return (data as unknown as DbVerification[]).map(toVerification);
     },
   });
 };
@@ -461,7 +466,7 @@ export const useVerification = (id: string) => {
         .maybeSingle();
       if (error) throw error;
       if (!data) return null;
-      return toVerification(data as DbVerification);
+      return toVerification(data as unknown as DbVerification);
     },
     enabled: !!id,
   });
@@ -503,6 +508,7 @@ export const useAddVerification = () => {
           acupuncture_coinsurance_percentage: verification.acupuncture?.coInsurance ?? null,
           acupuncture_copay_amount: verification.acupuncture?.copay ?? null,
           acupuncture_visit_limitations: verification.acupuncture?.visitLimit?.toString() || null,
+          covered_services_snapshot: (verification.coveredServicesSnapshot ?? legacySnapshot(verification.coveredServices)) as unknown as Json,
           // Covered services fields
           covered_exams: verification.coveredServices?.exams ?? null,
           covered_xrays: verification.coveredServices?.xrays ?? null,
@@ -515,7 +521,7 @@ export const useAddVerification = () => {
         .select()
         .single();
       if (error) throw error;
-      return toVerification(data as DbVerification);
+      return toVerification(data as unknown as DbVerification);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['verifications'] }),
   });
@@ -552,6 +558,7 @@ export const useUpdateVerification = () => {
           acupuncture_coinsurance_percentage: verification.acupuncture?.coInsurance ?? null,
           acupuncture_copay_amount: verification.acupuncture?.copay ?? null,
           acupuncture_visit_limitations: verification.acupuncture?.visitLimit?.toString() || null,
+          covered_services_snapshot: (verification.coveredServicesSnapshot ?? legacySnapshot(verification.coveredServices)) as unknown as Json,
           // Covered services fields
           covered_exams: verification.coveredServices?.exams ?? null,
           covered_xrays: verification.coveredServices?.xrays ?? null,
@@ -565,7 +572,7 @@ export const useUpdateVerification = () => {
         .select()
         .single();
       if (error) throw error;
-      return toVerification(data as DbVerification);
+      return toVerification(data as unknown as DbVerification);
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['verifications'] });

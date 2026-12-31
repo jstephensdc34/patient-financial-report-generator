@@ -12,3 +12,5 @@
 - Run retention purges client-side from the dashboard with ordinary deletes and database cascades, and take patient identifier labels from getPatientLabels; no edge functions or cron for purging, because the buyer template has neither.
 
 - Keep the independent buyer distribution under standalone/ without importing parent managed-preview files; its configuration and installer target a buyer-owned database, because managed files here must remain intact.
+
+- Keep service identity in stable slugs, payer defaults in JSON and report labels/status/order in per-verification snapshots; catalog edits must never rewrite historical reports or captured signing/sharing HTML.

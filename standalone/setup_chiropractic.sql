@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS public.practice_settings (
 INSERT INTO public.practice_settings (id) VALUES (true) ON CONFLICT (id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS public.procedures (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, cpt_code text NOT NULL,
- baseline_cost numeric NOT NULL DEFAULT 0 CHECK (baseline_cost >= 0),
+ baseline_cost numeric DEFAULT NULL CHECK (baseline_cost >= 0),
  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS public.insurance_companies (
@@ -355,20 +355,44 @@ CREATE POLICY "Staff practice logos DELETE" ON storage.objects FOR DELETE TO aut
 -- Clinic name placeholder: earlier installers used a sample clinic name; unedited copies switch to the neutral placeholder.
 ALTER TABLE public.practice_settings ALTER COLUMN practice_name SET DEFAULT 'Your Clinic Name';
 UPDATE public.practice_settings SET practice_name = 'Your Clinic Name' WHERE practice_name = 'Integrative Health & Chiropractic';
+ALTER TABLE public.procedures ALTER COLUMN baseline_cost DROP NOT NULL;
+ALTER TABLE public.procedures ALTER COLUMN baseline_cost SET DEFAULT NULL;
+-- Dynamic service catalog and historical coverage snapshots. Existing flags stay for compatibility.
+CREATE TABLE IF NOT EXISTS public.covered_services (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), slug text NOT NULL UNIQUE CHECK (slug ~ '^[a-z][a-z0-9_]*$'),
+ name text NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 80), sort_order integer NOT NULL DEFAULT 0,
+ is_active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.covered_services TO authenticated;
+GRANT ALL ON public.covered_services TO service_role;
+ALTER TABLE public.covered_services ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Staff manage covered services" ON public.covered_services;
+CREATE POLICY "Staff manage covered services" ON public.covered_services FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE INDEX IF NOT EXISTS covered_services_order_idx ON public.covered_services(sort_order, id);
+ALTER TABLE public.insurance_companies ADD COLUMN IF NOT EXISTS default_covered_services jsonb;
+ALTER TABLE public.verifications ADD COLUMN IF NOT EXISTS covered_services_snapshot jsonb;
+UPDATE public.verifications SET covered_services_snapshot = jsonb_build_array(
+ jsonb_build_object('slug','exams','name','Exams','covered',covered_exams),
+ jsonb_build_object('slug','xrays','name','X-Rays','covered',covered_xrays),
+ jsonb_build_object('slug','therapies','name','Therapies','covered',covered_therapies),
+ jsonb_build_object('slug','massage','name','Massage','covered',covered_massage),
+ jsonb_build_object('slug','adjustments','name','Spinal Adj.','covered',covered_spinal_adjustment),
+ jsonb_build_object('slug','extremity_adjustments','name','Extra-spinal','covered',covered_extraspinal_adjustment),
+ jsonb_build_object('slug','acupuncture','name','Acupuncture','covered',covered_acupuncture)) WHERE covered_services_snapshot IS NULL;
 -- ===== Chiropractic starter data (safe to re-run: only adds rows that are missing; edit freely afterwards) =====
 WITH p(cpt_code, name, baseline_cost) AS (VALUES
- ('98940','Chiropractic Adjustment (1-2 Spinal Regions)',65),('98941','Chiropractic Adjustment (3-4 Spinal Regions)',80),
- ('98942','Chiropractic Adjustment (5 Spinal Regions)',95),('98943','Extremity Adjustment (Shoulder, Knee, Wrist, Ankle, etc.)',55),
- ('99202','New Patient Exam (Focused)',125),('99203','New Patient Exam (Standard Comprehensive)',175),
- ('99204','New Patient Exam (Extended / Complex)',240),('99212','Established Patient Re-Exam (Brief)',75),
- ('99213','Established Patient Re-Exam (Standard)',115),('72040','Cervical Spine X-Ray (2-3 Views)',110),
- ('72070','Thoracic Spine X-Ray (2 Views)',110),('72100','Lumbar Spine X-Ray (2-3 Views)',120),
- ('97110','Therapeutic Exercise (Strength & Mobility, 15 min)',60),('97112','Neuromuscular Re-Education (Balance & Posture, 15 min)',65),
- ('97140','Manual Therapy / Soft Tissue Release (15 min)',60),('97530','Therapeutic Activities (Functional Movement, 15 min)',65),
- ('97012','Mechanical Traction / Spinal Decompression',45),('97014','Electrical Muscle Stimulation (Unattended)',35),
- ('97035','Therapeutic Ultrasound (15 min)',40),('97010','Hot or Cold Pack Therapy',20),
- ('97810','Acupuncture, Initial 15 Min (Without Stim)',85),('97811','Acupuncture, Each Additional 15 Min (Without Stim)',55),
- ('97813','Acupuncture, Initial 15 Min (With Electrical Stim)',95),('97124','Therapeutic Massage (15 min)',50))
+ ('98940','Chiropractic Adjustment (1-2 Spinal Regions)',NULL::numeric),('98941','Chiropractic Adjustment (3-4 Spinal Regions)',NULL::numeric),
+ ('98942','Chiropractic Adjustment (5 Spinal Regions)',NULL::numeric),('98943','Extremity Adjustment (Shoulder, Knee, Wrist, Ankle, etc.)',NULL::numeric),
+ ('99202','New Patient Exam (Focused)',NULL::numeric),('99203','New Patient Exam (Standard Comprehensive)',NULL::numeric),
+ ('99204','New Patient Exam (Extended / Complex)',NULL::numeric),('99212','Established Patient Re-Exam (Brief)',NULL::numeric),
+ ('99213','Established Patient Re-Exam (Standard)',NULL::numeric),('72040','Cervical Spine X-Ray (2-3 Views)',NULL::numeric),
+ ('72070','Thoracic Spine X-Ray (2 Views)',NULL::numeric),('72100','Lumbar Spine X-Ray (2-3 Views)',NULL::numeric),
+ ('97110','Therapeutic Exercise (Strength & Mobility, 15 min)',NULL::numeric),('97112','Neuromuscular Re-Education (Balance & Posture, 15 min)',NULL::numeric),
+ ('97140','Manual Therapy / Soft Tissue Release (15 min)',NULL::numeric),('97530','Therapeutic Activities (Functional Movement, 15 min)',NULL::numeric),
+ ('97012','Mechanical Traction / Spinal Decompression',NULL::numeric),('97014','Electrical Muscle Stimulation (Unattended)',NULL::numeric),
+ ('97035','Therapeutic Ultrasound (15 min)',NULL::numeric),('97010','Hot or Cold Pack Therapy',NULL::numeric),
+ ('97810','Acupuncture, Initial 15 Min (Without Stim)',NULL::numeric),('97811','Acupuncture, Each Additional 15 Min (Without Stim)',NULL::numeric),
+ ('97813','Acupuncture, Initial 15 Min (With Electrical Stim)',NULL::numeric),('97124','Therapeutic Massage (15 min)',NULL::numeric))
 INSERT INTO public.procedures (cpt_code, name, baseline_cost)
 SELECT cpt_code, name, baseline_cost FROM p
 WHERE NOT EXISTS (SELECT 1 FROM public.procedures x WHERE x.cpt_code = p.cpt_code)
@@ -426,6 +450,22 @@ INSERT INTO public.disclosures (title, content, is_active, is_default)
 SELECT title, content, true, is_default FROM d
 WHERE NOT EXISTS (SELECT 1 FROM public.disclosures x WHERE x.title = d.title)
 ON CONFLICT DO NOTHING;
+
+INSERT INTO public.covered_services (slug,name,sort_order) VALUES
+ ('exams','Exams',0),
+ ('xrays','X-Rays',1),
+ ('adjustments','Adjustments',2),
+ ('extremity_adjustments','Extremity Adjustments',3),
+ ('therapies','Therapies',4),
+ ('massage','Massage',5),
+ ('acupuncture','Acupuncture',6)
+ON CONFLICT (slug) DO NOTHING;
+
+-- Initialize new dynamic defaults once; preserve buyer edits on every rerun.
+UPDATE public.insurance_companies SET default_covered_services = jsonb_build_object(
+ 'exams',default_covered_exams,'xrays',default_covered_xrays,'adjustments',default_covered_spinal_adjustment,
+ 'extremity_adjustments',default_covered_extraspinal_adjustment,'therapies',default_covered_therapies,'massage',default_covered_massage,'acupuncture',default_covered_acupuncture)
+WHERE default_covered_services IS NULL;
 
 COMMIT;
 -- This installer does not disable email confirmation or enable OAuth providers.

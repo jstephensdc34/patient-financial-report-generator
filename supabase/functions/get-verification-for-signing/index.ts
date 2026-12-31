@@ -167,6 +167,7 @@ const handler = async (req: Request): Promise<Response> => {
           maxDollarCoverage: verification.max_dollar_coverage,
           coveragePeriod: verification.coverage_period,
           additionalComments: verification.additional_comments,
+          coveredServicesSnapshot: verification.covered_services_snapshot,
           coveredServices: {
             exams: verification.covered_exams,
             xrays: verification.covered_xrays,

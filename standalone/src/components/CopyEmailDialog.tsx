@@ -1,5 +1,5 @@
 import { usePracticeSettings } from '@/hooks/usePracticeSettings';
-import { getEmailSignOff, getPatientLabels } from '@/lib/practiceSettings';
+import { composePatientEmail } from '@/lib/practiceSettings';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,7 +26,6 @@ interface CopyEmailDialogProps {
   signingUrl: string;
 }
 
-const EMAIL_SUBJECT = 'Action Required: Patient Financial Report';
 
 export const CopyEmailDialog = ({
   open,
@@ -40,27 +39,13 @@ export const CopyEmailDialog = ({
   const { toast } = useToast();
   const [copiedField, setCopiedField] = useState<'subject' | 'body' | null>(null);
 
-  const patientLabels = getPatientLabels(settings);
-  const emailBody = `${patientLabels.privacy ? 'Hello' : `Dear ${patientName}`},
-
-Your insurance benefits verification is ready for your review and electronic signature.
-
-${patientLabels.short}: ${patientName}
-Insurance: ${insuranceCompany}
-Date: ${verificationDate}
-
-Review and sign your document using this secure link:
-${signingUrl}
-
-This link expires in 48 hours. Please complete your signature before then.
-
-If you have any questions about your benefits verification, please contact our office.
-
-${getEmailSignOff(settings)}`;
+  const { subject: emailSubject, body: emailBody } = composePatientEmail(settings, {
+    patientName, insuranceCompany, verificationDate, signingUrl,
+  });
 
   const handleCopy = async (field: 'subject' | 'body') => {
     try {
-      await copyText(field === 'subject' ? EMAIL_SUBJECT : emailBody);
+      await copyText(field === 'subject' ? emailSubject : emailBody);
       setCopiedField(field);
       toast({
         title: field === 'subject' ? 'Subject Copied' : 'Email Copied',
@@ -99,7 +84,7 @@ ${getEmailSignOff(settings)}`;
                 {copiedField === 'subject' ? 'Copied' : 'Copy Subject'}
               </Button>
             </div>
-            <Input id="emailSubject" value={EMAIL_SUBJECT} readOnly />
+            <Input id="emailSubject" value={emailSubject} readOnly />
           </div>
           <div className="space-y-2">
             <Label htmlFor="emailBody">Message</Label>

@@ -142,8 +142,10 @@ export type Database = {
           address: string
           contact_email: string
           default_gfe_disclaimer: string
+          email_body_template: string
           email_signature: string
           email_signature_enabled: boolean
+          email_subject_template: string
           id: boolean
           logo_url: string
           phone: string
@@ -160,8 +162,10 @@ export type Database = {
           address?: string
           contact_email?: string
           default_gfe_disclaimer?: string
+          email_body_template?: string
           email_signature?: string
           email_signature_enabled?: boolean
+          email_subject_template?: string
           id?: boolean
           logo_url?: string
           phone?: string
@@ -177,8 +181,10 @@ export type Database = {
           address?: string
           contact_email?: string
           default_gfe_disclaimer?: string
+          email_body_template?: string
           email_signature?: string
           email_signature_enabled?: boolean
+          email_subject_template?: string
           id?: boolean
           logo_url?: string
           phone?: string

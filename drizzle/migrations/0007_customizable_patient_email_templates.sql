@@ -1,0 +1,2 @@
+ALTER TABLE public.practice_settings ADD COLUMN IF NOT EXISTS email_subject_template text NOT NULL DEFAULT '';
+ALTER TABLE public.practice_settings ADD COLUMN IF NOT EXISTS email_body_template text NOT NULL DEFAULT '';

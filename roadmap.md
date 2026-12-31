@@ -24,4 +24,7 @@
 
 - [x] Share patient records across all signed-in staff, with clinic-wide retention purge (Off, 7, 30, 60, 90 days) and a manual purge button.
 - [x] Add Privacy Mode labels, straight-to-dashboard sign-up, and the public logo read rule in the buyer setup script.
-- [ ] Decide whether to close new sign-ups in this app now that every account can see all patient records (waiting on the user's answer).
+- [x] Keep sign-ups open as confirmed by the user.
+
+- [x] Add shared customizable patient email subjects and messages, placeholders, preview and reset in both app versions.
+- [x] Verify email editing, preview, restore, validation and Copy Email with synthetic data and mocked save/reload; confirm live fields and both installer reruns.

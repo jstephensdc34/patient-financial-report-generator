@@ -6,6 +6,8 @@ export const DEFAULT_PRACTICE_SETTINGS = {
   phone: '(555) 010-0000',
   contact_email: 'hello@example.com',
   website_url: 'https://example.com',
+  email_subject_template: '',
+  email_body_template: '',
   email_signature: '',
   email_signature_enabled: true,
   logo_url: '',
@@ -32,6 +34,8 @@ export function getEmailSignOff(settings: PracticeSettings): string {
   return settings.email_signature.trim() || `Thank you,\n${settings.practice_name}`;
 }
 export function validatePracticeSettings(settings: PracticeSettings): string | null {
+  const emailError = validateEmailTemplates(settings);
+  if (emailError) return emailError;
   if (!settings.practice_name.trim()) return 'Please enter your practice name.';
   if (!isSafeImageUrl(settings.logo_url)) return 'Please enter an HTTPS logo URL.';
   if (settings.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(settings.contact_email)) return 'Please enter a valid contact email.';
@@ -69,4 +73,66 @@ export function isAutoPurgeEnabled(retentionDays: number): boolean {
 export function getPurgeCutoff(retentionDays: number, now: Date = new Date()): string {
   const days = isAutoPurgeEnabled(retentionDays) ? retentionDays : 0;
   return new Date(now.getTime() - days * 86_400_000).toISOString();
+}
+
+export const DEFAULT_EMAIL_SUBJECT = 'Action Required: Patient Financial Report';
+export const DEFAULT_EMAIL_BODY = `{{greeting}},
+
+Your insurance benefits verification is ready for your review and electronic signature.
+
+{{patient_label}}: {{patient_identifier}}
+Insurance: {{insurance_company}}
+Date: {{verification_date}}
+
+Review and sign your document using this secure link:
+{{signing_url}}
+
+This link expires in 48 hours. Please complete your signature before then.
+
+If you have any questions about your benefits verification, please contact our office.
+
+{{email_sign_off}}`;
+export const EMAIL_TEMPLATE_TOKENS = [
+  ['greeting', 'Dear patient name, or Hello in Privacy Mode'],
+  ['patient_name', 'Patient name (blank in Privacy Mode)'],
+  ['patient_identifier', 'The name, ID or initials entered on the record'],
+  ['patient_label', 'Patient or Patient ID / Initials'],
+  ['clinic_name', 'Practice name'],
+  ['insurance_company', 'Insurance company'],
+  ['verification_date', 'Verification date'],
+  ['signing_url', 'Private signing link (required in the message)'],
+  ['email_sign_off', 'Your sign-off below, if enabled'],
+] as const;
+export function validateEmailTemplates(settings: PracticeSettings): string | null {
+  if (settings.email_subject_template.length > 200) return 'Keep the email subject to 200 characters or fewer.';
+  if (settings.email_body_template.length > 10000) return 'Keep the email message to 10,000 characters or fewer.';
+  const body = settings.email_body_template.trim() || DEFAULT_EMAIL_BODY;
+  if (!/\{\{\s*signing_url\s*\}\}/.test(body)) return 'Include {{signing_url}} in the email message so patients can sign.';
+  for (const template of [settings.email_subject_template, body]) {
+    const tokens = [...template.matchAll(/\{\{\s*(\w+)\s*\}\}/g)];
+    const unknown = tokens.find(match => !EMAIL_TEMPLATE_TOKENS.some(([key]) => key === match[1]));
+    if (unknown) return `Unknown placeholder: ${unknown[0]}. Use one of the available placeholders.`;
+  }
+  return null;
+}
+export function composePatientEmail(settings: PracticeSettings, details: {
+  patientName: string; insuranceCompany: string; verificationDate: string; signingUrl: string;
+}) {
+  const labels = getPatientLabels(settings);
+  const values: Record<string, string> = {
+    greeting: labels.privacy || !details.patientName ? 'Hello' : `Dear ${details.patientName}`,
+    patient_name: labels.privacy ? '' : details.patientName,
+    patient_identifier: details.patientName,
+    patient_label: labels.short,
+    clinic_name: settings.practice_name,
+    insurance_company: details.insuranceCompany,
+    verification_date: details.verificationDate,
+    signing_url: details.signingUrl,
+    email_sign_off: getEmailSignOff(settings),
+  };
+  const replace = (template: string) => template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => values[key] ?? '').trim();
+  return {
+    subject: replace(settings.email_subject_template.trim() || DEFAULT_EMAIL_SUBJECT).replace(/[\r\n]+/g, ' '),
+    body: replace(settings.email_body_template.trim() || DEFAULT_EMAIL_BODY),
+  };
 }

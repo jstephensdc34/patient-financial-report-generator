@@ -50,6 +50,13 @@
       "when": 1798729350753,
       "tag": "0006_generic_clinic_name_default",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798729766889,
+      "tag": "0007_customizable_patient_email_templates",
+      "breakpoints": true
     }
   ]
 }

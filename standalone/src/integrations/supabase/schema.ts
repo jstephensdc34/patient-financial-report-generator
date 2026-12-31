@@ -144,6 +144,8 @@ export type Database = {
           retention_days: number
           address: string
           contact_email: string
+          email_subject_template: string
+          email_body_template: string
           email_signature: string
           email_signature_enabled: boolean
           id: boolean
@@ -162,6 +164,8 @@ export type Database = {
           retention_days?: number
           address?: string
           contact_email?: string
+          email_subject_template?: string
+          email_body_template?: string
           email_signature?: string
           email_signature_enabled?: boolean
           id?: boolean
@@ -179,6 +183,8 @@ export type Database = {
           retention_days?: number
           address?: string
           contact_email?: string
+          email_subject_template?: string
+          email_body_template?: string
           email_signature?: string
           email_signature_enabled?: boolean
           id?: boolean

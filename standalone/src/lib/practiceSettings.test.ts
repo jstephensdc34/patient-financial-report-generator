@@ -48,3 +48,28 @@ test('manual purge with retention off covers every signed record', () => {
 test('settings reject an unsupported retention window', () => {
   assert.equal(validatePracticeSettings({ ...DEFAULT_PRACTICE_SETTINGS, retention_days: 45 }), 'Please choose a data retention option.');
 });
+
+import { composePatientEmail, validateEmailTemplates, DEFAULT_EMAIL_BODY } from './practiceSettings';
+const emailDetails = { patientName: 'Alex Smith', insuranceCompany: 'Sample Payer', verificationDate: '12/31/2026', signingUrl: 'https://example.com/sign/private-token' };
+test('default email retains the patient details, signing URL and existing sign-off', () => {
+  const email = composePatientEmail({ ...DEFAULT_PRACTICE_SETTINGS, email_signature: 'Clinic Team' }, emailDetails);
+  assert.equal(email.subject, 'Action Required: Patient Financial Report');
+  assert.ok(email.body.startsWith('Dear Alex Smith,'));
+  assert.ok(email.body.includes(emailDetails.signingUrl));
+  assert.ok(email.body.endsWith('Clinic Team'));
+});
+test('custom subject and full body replace defaults with single-pass placeholders', () => {
+  const email = composePatientEmail({ ...DEFAULT_PRACTICE_SETTINGS, email_subject_template: '{{clinic_name}}: {{patient_name}}', email_body_template: 'Custom instructions\n{{signing_url}}\n{{email_sign_off}}', email_signature_enabled: false }, emailDetails);
+  assert.equal(email.subject, 'Your Clinic Name: Alex Smith');
+  assert.equal(email.body, `Custom instructions\n${emailDetails.signingUrl}`);
+  assert.equal(composePatientEmail({ ...DEFAULT_PRACTICE_SETTINGS, email_body_template: '{{patient_identifier}} {{signing_url}}' }, { ...emailDetails, patientName: '{{clinic_name}}' }).body, `{{clinic_name}} ${emailDetails.signingUrl}`);
+});
+test('privacy mode uses neutral greetings and suppresses the patient-name placeholder', () => {
+  const email = composePatientEmail({ ...DEFAULT_PRACTICE_SETTINGS, privacy_mode: true, email_body_template: '{{greeting}}|{{patient_name}}|{{patient_label}}|{{patient_identifier}}|{{signing_url}}' }, { ...emailDetails, patientName: '104532' });
+  assert.equal(email.body, `Hello||Patient ID / Initials|104532|${emailDetails.signingUrl}`);
+});
+test('email templates require the signing placeholder and reject unknown placeholders', () => {
+  assert.match(validateEmailTemplates({ ...DEFAULT_PRACTICE_SETTINGS, email_body_template: 'No link' })!, /Include/);
+  assert.match(validateEmailTemplates({ ...DEFAULT_PRACTICE_SETTINGS, email_subject_template: '{{unknown}}' })!, /Unknown placeholder/);
+  assert.equal(validateEmailTemplates({ ...DEFAULT_PRACTICE_SETTINGS, email_body_template: DEFAULT_EMAIL_BODY }), null);
+});

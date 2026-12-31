@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Save, Upload, Loader2, RotateCcw, Trash2 } from 'lucide-react';
 import { AppLayout } from '@/components/AppLayout';
 import { PageHeader } from '@/components/PageHeader';
+import { EmailTemplateSettings } from '@/components/EmailTemplateSettings';
 import { PracticeBrand } from '@/components/PracticeBrand';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { usePurgeSignedRecords } from '@/hooks/useRetention';
 import { usePracticeSettings, usePracticeAdmin, useSavePracticeSettings } from '@/hooks/usePracticeSettings';
-import { DEFAULT_PRACTICE_SETTINGS, RETENTION_OPTIONS, STANDARD_GFE_DISCLAIMER, isAutoPurgeEnabled, validatePracticeSettings, type PracticeSettings } from '@/lib/practiceSettings';
+import { DEFAULT_PRACTICE_SETTINGS, DEFAULT_EMAIL_SUBJECT, DEFAULT_EMAIL_BODY, RETENTION_OPTIONS, STANDARD_GFE_DISCLAIMER, isAutoPurgeEnabled, validatePracticeSettings, type PracticeSettings } from '@/lib/practiceSettings';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
@@ -33,7 +34,7 @@ export default function PracticeSettingsPage() {
       toast(removed > 0 ? { title: 'Signed records purged', description: `${removed} signed record${removed === 1 ? '' : 's'} removed.` } : { title: 'Nothing to purge', description: 'No signed records are old enough to remove.' });
     } catch (error) { toast({ title: 'Purge failed', description: error instanceof Error ? error.message : 'Please try again.', variant: 'destructive' }); }
   };
-  useEffect(() => { if (!dirty) setForm(settings); }, [settings, dirty]);
+  useEffect(() => { if (!dirty) setForm({ ...settings, email_subject_template: settings.email_subject_template || DEFAULT_EMAIL_SUBJECT, email_body_template: settings.email_body_template || DEFAULT_EMAIL_BODY }); }, [settings, dirty]);
   const update = (key: keyof PracticeSettings, value: string | boolean | number) => { setDirty(true); setForm(previous => ({ ...previous, [key]: value })); };
   const upload = async (file?: File) => {
     if (!file) return;
@@ -79,10 +80,7 @@ export default function PracticeSettingsPage() {
             <div className="space-y-2"><Label htmlFor="logo_url">Logo image URL</Label><Input id="logo_url" type="url" placeholder="https://example.com/logo.png" value={form.logo_url} onChange={e => update('logo_url', e.target.value)} /></div>
             <Button type="button" variant="ghost" size="sm" disabled={!form.logo_url} onClick={() => update('logo_url', '')} className="gap-2"><RotateCcw className="w-4 h-4" />Remove Logo</Button>
           </section>
-          <section className="space-y-4"><h2 className="font-display text-lg font-semibold border-b border-border pb-3">Email Sign-off</h2>
-            <div className="flex items-center gap-3"><Switch id="email_signature_enabled" checked={form.email_signature_enabled} onCheckedChange={value => update('email_signature_enabled', value)} /><Label htmlFor="email_signature_enabled">Include email sign-off</Label></div>
-            <Textarea aria-label="Email sign-off signature" value={form.email_signature} disabled={!form.email_signature_enabled} placeholder={`Thank you,\n${form.practice_name}`} onChange={e => update('email_signature', e.target.value)} className="min-h-[120px]" />
-          </section>
+          <EmailTemplateSettings settings={form} onChange={update} saving={save.isPending} />
           <section className="space-y-4"><h2 className="font-display text-lg font-semibold border-b border-border pb-3">Good Faith Estimate Disclaimer</h2>
             <p className="text-sm text-muted-foreground">Printed at the bottom of every Good Faith Estimate. Leave blank to use the standard No Surprises Act wording.</p>
             <Textarea id="default_gfe_disclaimer" aria-label="Default Good Faith Estimate disclaimer" value={form.default_gfe_disclaimer} placeholder={STANDARD_GFE_DISCLAIMER} onChange={e => update('default_gfe_disclaimer', e.target.value)} className="min-h-[160px]" />

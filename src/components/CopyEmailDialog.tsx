@@ -26,7 +26,7 @@ interface CopyEmailDialogProps {
   signingUrl: string;
 }
 
-const EMAIL_SUBJECT = 'Action Required: Chiropractic Benefits Verification';
+const EMAIL_SUBJECT = 'Action Required: Patient Financial Report';
 
 export const CopyEmailDialog = ({
   open,

@@ -1,6 +1,6 @@
 export const DEFAULT_PRACTICE_SETTINGS = {
   id: true,
-  practice_name: 'Integrative Health & Chiropractic',
+  practice_name: 'Your Clinic Name',
   tagline: 'Personalized care. Clear benefits.',
   address: '123 Wellness Way, Your City, ST 00000',
   phone: '(555) 010-0000',

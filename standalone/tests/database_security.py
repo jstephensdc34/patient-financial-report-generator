@@ -126,7 +126,7 @@ class Security(unittest.TestCase):
         self.assertEqual(request('GET','shared_report_snapshots?select=html',token=token).json(),[])
     def test_17_installer_rerun_preserves_rows(self):
         before=sql('SELECT count(*) FROM public.verifications;')
-        result=subprocess.run(['psql',DSN,'-v','ON_ERROR_STOP=1','-f',str(Path(__file__).parents[1]/'setup.sql')],capture_output=True,text=True)
+        result=subprocess.run(['psql',DSN,'-v','ON_ERROR_STOP=1','-f',str(Path(__file__).parents[1]/os.environ.get('PFRG_TEST_SETUP_FILE','setup_chiropractic.sql'))],capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stderr);self.assertEqual(sql('SELECT count(*) FROM public.verifications;'),before)
         self.assertEqual(sql("SELECT practice_name FROM public.practice_settings"),'Synthetic Test Clinic')
     def test_18_concurrent_signatures_save_once(self):

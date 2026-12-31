@@ -2,7 +2,7 @@
 
 `database_security.py` is a destructive **local synthetic fixture only**, never a production test. It refuses non-local database/API hosts.
 
-Prerequisites: PostgreSQL with pgcrypto, PostgREST, Python requests, and psql. Set up a disposable database with roles anon/authenticated/service_role/authenticator; grant the first three to authenticator; create minimal auth.users/auth.uid and storage.buckets/storage.objects compatibility fixtures; enable storage.objects RLS/grants (including SELECT for anon). Apply setup.sql. Use the same local-only JWT signing secret in PostgREST and `PFRG_TEST_JWT_SECRET`.
+Prerequisites: PostgreSQL with pgcrypto, PostgREST, Python requests, and psql. Set up a disposable database with roles anon/authenticated/service_role/authenticator; grant the first three to authenticator; create minimal auth.users/auth.uid and storage.buckets/storage.objects compatibility fixtures; enable storage.objects RLS/grants (including SELECT for anon). Apply setup_chiropractic.sql or setup_physical_therapy.sql, and set `PFRG_TEST_SETUP_FILE` to the same file name (default setup_chiropractic.sql). Use the same local-only JWT signing secret in PostgREST and `PFRG_TEST_JWT_SECRET`.
 
 Set `PFRG_TEST_DSN` and `PFRG_TEST_API` if changing the default localhost ports (55439 and 55440), then run:
 

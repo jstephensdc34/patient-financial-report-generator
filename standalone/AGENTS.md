@@ -6,6 +6,6 @@
 - Take every patient identifier label from getPatientLabels so Privacy Mode relabels all screens and captured reports together.
 - Authenticate public report requests with an isolated client and a bearer-token header independently checked by RLS; filters alone are not authorization.
 - Store only token hashes, immutable patient-facing signing payloads and script-free HTML snapshots; database triggers enforce expiry and signature transitions atomically.
-- Keep the complete repeat-safe installer in setup.sql; no Edge Functions or client RPC workflows are required.
+- Keep two complete repeat-safe installers, setup_chiropractic.sql and setup_physical_therapy.sql, identical above the starter-data marker (release_audit.py enforces it); apply every schema or policy change to both. No Edge Functions or client RPC workflows are required.
 - Group each procedure's first N occurrences into chronological visits, with one shared copay and visit count; run calculator regression tests when calculations change.
 - Preserve canonical verification output links and browser-only letter-size printing; no server PDF service is required.

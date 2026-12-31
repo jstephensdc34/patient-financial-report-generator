@@ -1,4 +1,4 @@
--- Patient Financial Report Generator: run in a NEW buyer-owned project SQL editor.
+-- Patient Financial Report Generator: CHIROPRACTIC clinic installer. Run in a NEW buyer-owned project SQL editor.
 -- Safe to rerun; does not replace existing buyer data or alter authentication settings.
 BEGIN;
 CREATE SCHEMA IF NOT EXISTS extensions;
@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 );
 CREATE TABLE IF NOT EXISTS public.practice_settings (
  id boolean PRIMARY KEY DEFAULT true CHECK (id = true),
- practice_name text NOT NULL DEFAULT 'Integrative Health & Chiropractic',
+ practice_name text NOT NULL DEFAULT 'Your Clinic Name',
  tagline text NOT NULL DEFAULT 'Personalized care. Clear benefits.',
  address text NOT NULL DEFAULT '123 Wellness Way, Your City, ST 00000',
  phone text NOT NULL DEFAULT '(555) 010-0000', contact_email text NOT NULL DEFAULT 'hello@example.com',
@@ -350,7 +350,10 @@ DROP POLICY IF EXISTS "Staff practice logos UPDATE" ON storage.objects;
 CREATE POLICY "Staff practice logos UPDATE" ON storage.objects FOR UPDATE TO authenticated USING (bucket_id='practice-logos') WITH CHECK (bucket_id='practice-logos');
 DROP POLICY IF EXISTS "Staff practice logos DELETE" ON storage.objects;
 CREATE POLICY "Staff practice logos DELETE" ON storage.objects FOR DELETE TO authenticated USING (bucket_id='practice-logos');
--- ===== Starter data (safe to re-run: only adds rows that are missing; edit freely afterwards) =====
+-- Clinic name placeholder: earlier installers used a sample clinic name; unedited copies switch to the neutral placeholder.
+ALTER TABLE public.practice_settings ALTER COLUMN practice_name SET DEFAULT 'Your Clinic Name';
+UPDATE public.practice_settings SET practice_name = 'Your Clinic Name' WHERE practice_name = 'Integrative Health & Chiropractic';
+-- ===== Chiropractic starter data (safe to re-run: only adds rows that are missing; edit freely afterwards) =====
 WITH p(cpt_code, name, baseline_cost) AS (VALUES
  ('98940','Chiropractic Adjustment (1-2 Spinal Regions)',65),('98941','Chiropractic Adjustment (3-4 Spinal Regions)',80),
  ('98942','Chiropractic Adjustment (5 Spinal Regions)',95),('98943','Extremity Adjustment (Shoulder, Knee, Wrist, Ankle, etc.)',55),
@@ -366,7 +369,8 @@ WITH p(cpt_code, name, baseline_cost) AS (VALUES
  ('97813','Acupuncture, Initial 15 Min (With Electrical Stim)',95),('97124','Therapeutic Massage (15 min)',50))
 INSERT INTO public.procedures (cpt_code, name, baseline_cost)
 SELECT cpt_code, name, baseline_cost FROM p
-WHERE NOT EXISTS (SELECT 1 FROM public.procedures x WHERE x.cpt_code = p.cpt_code);
+WHERE NOT EXISTS (SELECT 1 FROM public.procedures x WHERE x.cpt_code = p.cpt_code)
+ON CONFLICT DO NOTHING;
 
 WITH i(name, ex, xr, th, sp, es, ac, ma) AS (VALUES
  ('Blue Cross Blue Shield (BCBS)',true,true,true,true,false,false,false),
@@ -379,7 +383,8 @@ WITH i(name, ex, xr, th, sp, es, ac, ma) AS (VALUES
 INSERT INTO public.insurance_companies (name, default_covered_exams, default_covered_xrays, default_covered_therapies,
   default_covered_spinal_adjustment, default_covered_extraspinal_adjustment, default_covered_acupuncture, default_covered_massage)
 SELECT name, ex, xr, th, sp, es, ac, ma FROM i
-WHERE NOT EXISTS (SELECT 1 FROM public.insurance_companies x WHERE x.name = i.name);
+WHERE NOT EXISTS (SELECT 1 FROM public.insurance_companies x WHERE x.name = i.name)
+ON CONFLICT DO NOTHING;
 
 -- Starter fee schedules preserve coverage presets but leave all clinic-specific amounts blank.
 WITH sp(cpt_code) AS (VALUES
@@ -412,10 +417,13 @@ WITH d(title, content, is_default) AS (VALUES
  ('Financial Responsibility & Payment Policy','Copays, coinsurance, and any unmet deductible are due at the time of service. I authorize the clinic to submit claims to my insurance company on my behalf and to release the information needed to process those claims. I understand I am responsible for any amount my insurance does not pay.',true),
  ('Non-Covered Services Acknowledgment','Some recommended exams, therapies, or maintenance visits may not be covered by my insurance plan. I understand that any non-covered services are my financial responsibility and will be billed at this practice''s self-pay rate.',true),
  ('Medicare Part B Non-Covered Services Notice','Medicare Part B covers only active, medically necessary manual manipulation of the spine. Medicare does not cover examinations, X-rays, therapies, extremity adjustments, or maintenance care performed by a chiropractor. I understand these services are my financial responsibility.',false),
- ('Good Faith Estimate Notice – No Surprises Act','You are receiving a Good Faith Estimate of expected charges because you are uninsured or not using insurance. Actual charges may differ if additional services are recommended or your care changes. If you are billed $400 or more above this estimate, you have the right to dispute the bill. Keep a copy of this estimate for your records.',false))
+ ('Good Faith Estimate Notice – No Surprises Act','You are receiving a Good Faith Estimate of expected charges because you are uninsured or not using insurance. Actual charges may differ if additional services are recommended or your care changes. If you are billed $400 or more above this estimate, you have the right to dispute the bill. Keep a copy of this estimate for your records.',false),
+ ('Card on File Authorization','I authorize this practice to keep a credit, debit, or HSA/FSA card securely on file and charge my estimated patient responsibility after each visit based on my insurer''s fee schedule or the clinic''s self-pay rates. Alternative payment arrangements are available upon request.',false),
+ ('Complex / Unclear Benefits Notice','Due to the complexity of your insurance plan (such as dual coverage or combined copay/deductible rules), exact benefit details cannot be fully confirmed by our office. We strongly recommend contacting your insurance carrier directly to verify your coverage.',false))
 INSERT INTO public.disclosures (title, content, is_active, is_default)
 SELECT title, content, true, is_default FROM d
-WHERE NOT EXISTS (SELECT 1 FROM public.disclosures x WHERE x.title = d.title);
+WHERE NOT EXISTS (SELECT 1 FROM public.disclosures x WHERE x.title = d.title)
+ON CONFLICT DO NOTHING;
 
 COMMIT;
 -- This installer does not disable email confirmation or enable OAuth providers.

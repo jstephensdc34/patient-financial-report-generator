@@ -1,0 +1,2 @@
+ALTER TABLE public.practice_settings ALTER COLUMN practice_name SET DEFAULT 'Your Clinic Name';
+UPDATE public.practice_settings SET practice_name = 'Your Clinic Name' WHERE practice_name = 'Integrative Health & Chiropractic';

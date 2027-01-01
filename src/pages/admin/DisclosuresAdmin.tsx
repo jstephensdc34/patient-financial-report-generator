@@ -11,11 +11,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDisclosures, useAddDisclosure, useUpdateDisclosure, useDeleteDisclosure } from '@/hooks/useDatabase';
 import { useToast } from '@/hooks/use-toast';
+import { useStaffApproval } from '@/hooks/useStaffAccess';
 import type { Disclosure } from '@/types';
 import { Plus, Pencil, Trash2, FileCheck, CheckCircle, Star } from 'lucide-react';
 
 const DisclosuresAdmin = () => {
   const { toast } = useToast();
+  const { isApproved, isLoading: approvalLoading, error: approvalError } = useStaffApproval();
   const { data: disclosures = [], isLoading } = useDisclosures();
   const addDisclosure = useAddDisclosure();
   const updateDisclosure = useUpdateDisclosure();
@@ -24,6 +26,25 @@ const DisclosuresAdmin = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingDisclosure, setEditingDisclosure] = useState<Disclosure | null>(null);
   const [form, setForm] = useState({ title: '', content: '', isActive: true, isDefault: false });
+
+  if (approvalLoading) {
+    return <AppLayout><PageHeader title="Disclosures" /><Skeleton className="h-32 w-full" /></AppLayout>;
+  }
+
+  if (approvalError) {
+    return <AppLayout><PageHeader title="Disclosures" /><p className="text-destructive">Unable to check staff approval. Please refresh and try again.</p></AppLayout>;
+  }
+
+  if (!isApproved) {
+    return <AppLayout>
+      <PageHeader title="Disclosures" description="Manage disclosure statements for verification forms" />
+      <Card><CardContent className="py-8 text-center space-y-3">
+        <FileCheck className="w-10 h-10 mx-auto text-muted-foreground" />
+        <h2 className="font-display text-lg font-semibold">Staff approval required</h2>
+        <p className="text-sm text-muted-foreground max-w-lg mx-auto">Your account can use the rest of the app, but disclosures are hidden until an approved staff member approves you under Practice Settings → Staff Access.</p>
+      </CardContent></Card>
+    </AppLayout>;
+  }
 
   const resetForm = () => {
     setForm({ title: '', content: '', isActive: true, isDefault: false });

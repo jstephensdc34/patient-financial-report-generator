@@ -64,6 +64,13 @@
       "when": 1798730953548,
       "tag": "0008_dynamic_covered_services",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798813592389,
+      "tag": "0009_require_staff_approval_for_disclosures",
+      "breakpoints": true
     }
   ]
 }

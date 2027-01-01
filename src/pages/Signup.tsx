@@ -64,14 +64,14 @@ export default function Signup() {
 
     // A session comes back when the clinic turned email confirmation off: go straight in.
     if (data?.session) {
-      toast({ title: 'Account Created!', description: 'You are signed in.' });
+      toast({ title: 'Account Created!', description: 'You are signed in. Disclosure access requires staff approval.' });
       navigate('/', { replace: true });
       return;
     }
 
     toast({
       title: 'Check your email',
-      description: 'Open the confirmation link we sent you, then sign in.',
+      description: 'Open the confirmation link we sent you, then sign in. Disclosure access requires staff approval.',
     });
     setLoading(false);
     navigate('/login');

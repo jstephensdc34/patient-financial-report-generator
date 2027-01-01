@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import type { Procedure, InsuranceCompany, Disclosure, FeeSchedule, FeeScheduleItem, VerificationForm, CoveredServices } from '@/types';
+import { useStaffApproval } from '@/hooks/useStaffAccess';
 
 // Database types mapping
 interface DbProcedure {
@@ -375,8 +376,10 @@ export const useSaveFeeSchedule = () => {
 
 // Disclosures hooks
 export const useDisclosures = () => {
-  return useQuery({
+  const { isApproved, isLoading: approvalLoading } = useStaffApproval();
+  const query = useQuery({
     queryKey: ['disclosures'],
+    enabled: isApproved,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('disclosures')
@@ -386,6 +389,7 @@ export const useDisclosures = () => {
       return (data as DbDisclosure[]).map(toDisclosure);
     },
   });
+  return { ...query, data: isApproved ? query.data : undefined, isLoading: approvalLoading || query.isLoading };
 };
 
 export const useAddDisclosure = () => {

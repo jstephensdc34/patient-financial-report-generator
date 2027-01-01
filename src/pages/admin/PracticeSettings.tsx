@@ -1,4 +1,5 @@
 import { CoveredServicesSettings } from '@/components/CoveredServicesSettings';
+import { StaffAccessSettings } from '@/components/StaffAccessSettings';
 import { useEffect, useState } from 'react';
 import { Save, Upload, Loader2, RotateCcw, Trash2 } from 'lucide-react';
 import { AppLayout } from '@/components/AppLayout';
@@ -81,6 +82,7 @@ export default function PracticeSettingsPage() {
             <div className="space-y-2"><Label htmlFor="logo_url">Logo image URL</Label><Input id="logo_url" type="url" placeholder="https://example.com/logo.png" value={form.logo_url} onChange={e => update('logo_url', e.target.value)} /></div>
             <Button type="button" variant="ghost" size="sm" disabled={!form.logo_url} onClick={() => update('logo_url', '')} className="gap-2"><RotateCcw className="w-4 h-4" />Remove Logo</Button>
           </section>
+          <StaffAccessSettings />
           <CoveredServicesSettings />
           <EmailTemplateSettings settings={form} onChange={update} saving={save.isPending} />
           <section className="space-y-4"><h2 className="font-display text-lg font-semibold border-b border-border pb-3">Good Faith Estimate Disclaimer</h2>
